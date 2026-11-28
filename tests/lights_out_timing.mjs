@@ -75,17 +75,29 @@ const go = boundary.start();
 boundary.advance(230);
 boundary.touch(go+100);
 assert.equal(boundary.phase(),'result');
-assert.equal(boundary.els.best.textContent,'100 мс');
+assert.equal(boundary.els.best.textContent,'100,0 мс');
 assert.equal(boundary.store.get(bestKey),'100');
 
 const normal = setup('250');
-assert.equal(normal.els.best.textContent,'250 мс');
+assert.equal(normal.els.best.textContent,'250,0 мс');
 const signal = normal.start();
 normal.advance(360);
 normal.key(timeOrigin + signal + 184.6);
 assert.equal(normal.phase(),'result');
-assert.equal(normal.els.time.textContent,185);
-assert.equal(normal.store.get(bestKey),'185');
+assert.equal(normal.els.time.textContent,'184,6');
+assert.equal(normal.store.get(bestKey),'184.6');
+
+const close = setup('183.5');
+assert.equal(close.els.best.textContent,'183,5 мс');
+const closeSignal = close.start();
+close.advance(190);
+close.key(closeSignal+183.42);
+assert.equal(close.els.best.textContent,'183,4 мс');
+assert.equal(close.store.get(bestKey),'183.4');
+const tiedSignal = close.start();
+close.advance(190);
+close.key(tiedSignal+183.38); // Both display 183.4 ms, so this is not a new record.
+assert.match(close.els.status.textContent,/^Твоя реакция/);
 
 const timeout = setup();
 timeout.start();
@@ -93,4 +105,4 @@ timeout.advanceFrame(10000);
 assert.equal(timeout.phase(),'expired');
 assert.equal(timeout.store.has(bestKey),false);
 
-console.log('Lights Out: anticipation, exact 100 ms threshold, delayed keyboard/touch, legacy records and timeout OK');
+console.log('Lights Out: 100 ms threshold, tenths of a millisecond, ties, legacy records and timeout OK');

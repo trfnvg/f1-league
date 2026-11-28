@@ -16,6 +16,7 @@
   const lampIntervalMs = 1000; // The interval between lamp cues in the supplied recording.
   const minReactionMs = 100; // Ignore anticipation, including input just after the lights go out.
   const maxReactionMs = 10000;
+  const ticksPerMs = 10; // Compare at the same 0.1 ms resolution that the player sees.
 
   function load(key) {
     try { return localStorage.getItem(key); } catch { return null; }
@@ -25,8 +26,9 @@
     try { localStorage.setItem(key, value); } catch { /* Private mode can deny storage. */ }
   }
 
-  let best = Number(load(bestKey));
-  if (!Number.isInteger(best) || best < minReactionMs || best > maxReactionMs) best = 0;
+  const savedBestMs = Number(load(bestKey));
+  let best = savedBestMs >= minReactionMs && savedBestMs <= maxReactionMs
+    ? Math.round(savedBestMs * ticksPerMs) : 0;
   let soundEnabled = load(soundKey) !== "off";
   let audioContext;
   let audioOutput;
@@ -40,8 +42,12 @@
   let phase = "ready";
   let pendingTouchStart = null;
 
+  function formatReaction(ticks) {
+    return (ticks / ticksPerMs).toFixed(1).replace(".", ",");
+  }
+
   function showBest() {
-    bestDisplay.textContent = best ? best + " мс" : "—";
+    bestDisplay.textContent = best ? formatReaction(best) + " мс" : "—";
   }
 
   function showSound() {
@@ -147,16 +153,17 @@
         endAttempt("expired", "Старт пропущен");
         return;
       }
-      const reaction = Math.round(elapsed);
+      const reaction = Math.round(elapsed * ticksPerMs);
       const improved = !best || reaction < best;
       if (improved) {
         best = reaction;
-        save(bestKey, best);
+        save(bestKey, best / ticksPerMs); // Storage still uses milliseconds, including old whole-ms records.
         showBest();
       }
-      time.textContent = reaction;
+      const display = formatReaction(reaction);
+      time.textContent = display;
       result.hidden = false;
-      endAttempt("result", (improved ? "Новый рекорд" : "Твоя реакция") + " · " + reaction + " мс");
+      endAttempt("result", (improved ? "Новый рекорд" : "Твоя реакция") + " · " + display + " мс");
       return;
     }
     pendingTouchStart = null;
