@@ -7,11 +7,17 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#10141b">
   <title>Гаснут огни · Fastlap</title>
-  <link rel="stylesheet" href="{% static 'league/lights-out.css' %}?v=10-grid">
+  {% if wheel_event %}<link rel="stylesheet" href="{% static 'league/arcade.css' %}">{% endif %}
+  {% if not arcade_test_mode %}<link rel="stylesheet" href="{% static 'league/arcade-results.css' %}">{% endif %}
+  <link rel="stylesheet" href="{% static 'league/lights-out.css' %}?v=11-release">
 </head>
 <body>
   <main class="lights-out" data-lights-out data-player-id="{{ user.pk }}"
-    data-sound-url="{% static 'league/audio/lights-out-lamp.wav' %}" data-state="ready">
+    data-sound-url="{% static 'league/audio/lights-out-lamp.wav' %}" data-state="ready"
+    {% if not arcade_test_mode %}data-ranked data-best-ticks="{{ best|default_if_none:''|stringformat:'s' }}"
+      data-event-id="{% if ranking_event %}{{ ranking_event.pk|stringformat:'s' }}{% endif %}"
+      {% if scoring_open %}data-start-url="{{ attempt_start_url }}" data-finish-url="{{ attempt_finish_url }}"{% endif %}
+    {% endif %}>
     <div class="lights-out-scene" aria-hidden="true" data-server-ms="{{ server_ms|stringformat:'s' }}" data-deadline-ms="{{ deadline_ms|stringformat:'s' }}">
       <div class="grid-matte">
         <picture>
@@ -39,7 +45,8 @@
     </div>
     <header class="lights-out-header">
       <div class="lights-out-heading">
-        <a class="lights-out-back" href="{% url 'league:arcade_control' %}">← К тестированию</a>
+        {% if arcade_test_mode %}<a class="lights-out-back" href="{% url 'league:arcade_control' %}">← К тестированию</a>
+        {% else %}<a class="lights-out-back" href="{% url 'league:arcade' %}">← Аркады</a>{% endif %}
         <p><span class="lights-out-round">Финал</span> Яс-Марина · Абу-Даби</p>
         <h1>Гаснут огни</h1>
       </div>
@@ -47,26 +54,51 @@
         <button type="button" class="lights-out-audio" data-audio aria-label="Звук" aria-pressed="true">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="lights-out-waves" d="M16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/><path class="lights-out-muted" d="m16 9 6 6m0-6-6 6"/></svg>
         </button>
-        <div class="lights-out-best"><span>Рекорд</span><strong data-best>—</strong></div>
+        <div class="lights-out-best"><span>Рекорд</span><strong data-best>{{ best_label|default:"—" }}</strong></div>
       </div>
     </header>
     <section class="lights-out-signal" aria-label="Стартовый светофор">
       <div class="lights-out-gantry" aria-hidden="true">
         <span data-lamp></span><span data-lamp></span><span data-lamp></span><span data-lamp></span><span data-lamp></span>
       </div>
-      <p class="lights-out-status" role="status" aria-atomic="true" data-status>Готов к последнему старту?</p>
+      <p class="lights-out-status" role="status" aria-atomic="true" data-status>{% if arcade_test_mode or scoring_open %}Готов к старту?{% else %}Приём результатов завершён{% endif %}</p>
     </section>
     <footer class="lights-out-controls">
       <p class="lights-out-result" data-result hidden>
         <span class="lights-out-result-label">Реакция</span>
         <span><strong data-time></strong> мс</span>
       </p>
-      <button type="button" class="lights-out-action" data-action>Старт</button>
-      <p class="lights-out-hint"><span data-hint>Нажми, когда погаснут все пять огней</span><kbd>Пробел</kbd></p>
+      {% if arcade_test_mode or scoring_open %}
+        <button type="button" class="lights-out-action" data-action>Старт</button>
+        <p class="lights-out-hint"><span data-hint>Нажми, когда погаснут все пять огней</span><kbd>Пробел</kbd></p>
+      {% else %}<button type="button" class="lights-out-action" data-action disabled>Зачёт закрыт</button>{% endif %}
+      {% if not arcade_test_mode %}
+        <p class="lights-out-save" role="status" data-save-status></p>
+        <a class="lights-out-ranking-link" href="{% if wheel_event %}#arcade-wheel-panel{% else %}#lights-out-ranking{% endif %}">
+          {% if wheel_event %}Бонус этапа{% else %}Таблица результатов{% endif %} ↓
+        </a>
+      {% endif %}
     </footer>
     <noscript><p class="lights-out-noscript">Включи JavaScript, чтобы сыграть.</p></noscript>
   </main>
-  <script src="{% static 'league/lights-out.js' %}?v=9-trim-record" defer></script>
+  {% if not arcade_test_mode %}
+    <form id="arcade-csrf-form" hidden>{% csrf_token %}</form>
+    <div class="lights-out-results arcade-page">
+      <section class="lights-out-ranking arcade-results" id="lights-out-ranking" aria-labelledby="lights-out-ranking-title">
+        {% include "arcade_results_heading.html" with game_label="ГАСНУТ ОГНИ" board_title=ranking_title title_id="lights-out-ranking-title" total_id="lights-out-total" %}
+        <p class="arcade-results-status">{% if ranking_frozen %}Результаты зафиксированы по дедлайну.{% elif ranking_event %}До {{ ranking_event.deadline|date:"d.m · H:i" }}. Для участия в розыгрыше бонуса нужен прогноз на этап.{% else %}Лучшие результаты за всё время.{% endif %}</p>
+        {% include "arcade_results_labels.html" %}
+        <ol class="arcade-results-list" data-lights-ranking>
+          {% for row in rows %}
+            <li{% if row.is_current_user %} class="is-you"{% endif %}><span class="arcade-rank">{{ row.rank|stringformat:"02d" }}</span><span class="arcade-driver-name">{{ row.username }}</span><span class="arcade-record-score">{{ row.score_label }} мс</span><span class="arcade-attempt-count">{{ row.attempts }}</span></li>
+          {% empty %}<li class="arcade-board-empty">Пока нет зачётных результатов.</li>{% endfor %}
+        </ol>
+      </section>
+      {% if wheel_event %}{% include "arcade_wheel_live_panel.html" %}{% endif %}
+    </div>
+  {% endif %}
+  <script src="{% static 'league/lights-out.js' %}?v=10-release" defer></script>
   <script src="{% static 'league/lights-out-scene.js' %}?v=5-grand-prix" defer></script>
+  {% if wheel_event %}<script src="{% static 'league/arcade-wheel.js' %}" defer></script>{% endif %}
 </body>
 </html>

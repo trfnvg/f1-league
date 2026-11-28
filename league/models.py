@@ -1638,6 +1638,7 @@ class ArcadeSettings(models.Model):
         MINESWEEPER = "minesweeper", "Сапёр · Pitwall Sweep"
         TETRIS = "tetris", "Pit Stack · Тетрис"
         VEGAS = "vegas", "Vegas Pit · F1-слот"
+        LIGHTS_OUT = "lights-out", "Гаснут огни · скорость реакции"
 
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     active_game = models.CharField(
@@ -1694,6 +1695,21 @@ class ArcadeCompetition(models.Model):
 
     class Meta:
         ordering = ("-event__deadline",)
+
+
+class LightsOutAttempt(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="lights_out_attempts")
+    competition = models.ForeignKey(ArcadeCompetition, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="lights_out_attempts")
+    hold_ms = models.PositiveSmallIntegerField(editable=False)
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    score = models.PositiveIntegerField("Время в единицах по 0,00001 мс", null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=("user", "started_at"), name="lights_attempt_user_idx")]
+        verbose_name = "Попытка «Гаснут огни»"
+        verbose_name_plural = "Попытки аркады · Гаснут огни"
 
 
 class TetrisAttempt(ArcadeAttemptAudit):

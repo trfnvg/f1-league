@@ -47,18 +47,19 @@ class ArcadeControlTests(TestCase):
         self.assertNotContains(response, "flight=1")
         self.assertContains(response, '<option value="tetris"')
         self.assertNotContains(response, '<option value="minesweeper"')
-        self.assertNotContains(response, '<option value="lights-out"')
+        self.assertContains(response, '<option value="lights-out"')
         self.assertContains(response, '<option value="vegas"')
         self.assertContains(response, '<details class="lab-disclosure" id="lab-competition" open>')
         self.assertContains(response, '<details class="lab-disclosure" id="lab-wheel">')
         self.assertTrue(response.context["contest_open"])
 
-    def test_lights_out_is_staff_only_and_not_in_public_arcade(self):
+    def test_lights_out_lab_is_staff_only_and_release_is_opt_in(self):
         preview = reverse("league:lights_out_lab")
         self.assertContains(self.client.get(preview), "data-lamp", count=5)
         public_game = reverse("league:arcade_game", args=["lights-out"])
-        self.assertEqual(self.client.get(public_game).status_code, 404)
+        self.assertTrue(self.client.get(public_game).context["arcade_test_mode"])
         self.client.force_login(self.player)
+        self.assertEqual(self.client.get(public_game).status_code, 404)
         self.assertEqual(self.client.get(preview).status_code, 403)
         self.assertNotContains(self.client.get(reverse("league:arcade")), preview)
         self.client.logout()

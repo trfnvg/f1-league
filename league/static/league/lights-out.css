@@ -231,6 +231,7 @@ button { font: inherit; cursor: pointer; }
   user-select: none;
 }
 .lights-out-action:active { background: #ac865e; box-shadow: inset 0 3px #644932, 0 3px #11151d; }
+.lights-out-action:disabled { opacity: .75; cursor: default; }
 .lights-out-result {
   display: flex;
   align-items: baseline;
@@ -265,6 +266,16 @@ button { font: inherit; cursor: pointer; }
 .lights-out-hint { margin-top: .92rem; font-size: .72rem; color: #fff5db; text-shadow: 0 1px #151126; }
 .lights-out-hint kbd { margin-left: .55rem; border: 1px solid #fff5; border-radius: 4px; padding: .05rem .3rem; }
 .lights-out-noscript { grid-column: 1; text-align: center; }
+.lights-out-save, .lights-out-ranking-link {
+  font: 700 .74rem/1.4 "SFMono-Regular", Consolas, monospace;
+  color: #facd98;
+}
+.lights-out-save:not(:empty) { margin-top: .5rem; }
+.lights-out-ranking-link { display: inline-flex; min-height: 44px; align-items: center; }
+.lights-out-results { width: min(100% - 2rem, 960px); margin: 24px auto 48px; }
+.lights-out-ranking.arcade-results .arcade-table-labels,
+.lights-out-ranking.arcade-results .arcade-results-list > li { grid-template-columns: 44px minmax(0,1fr) 160px 100px; }
+.lights-out-ranking.arcade-results .arcade-results-list > li > .arcade-record-score { font-size: clamp(.74rem, 2.1vw, 1.1rem); }
 
 @media (max-width: 600px) {
   .lights-out {
@@ -276,6 +287,8 @@ button { font: inherit; cursor: pointer; }
   .lights-out-best { min-width: 72px; padding: .45rem .55rem; }
   .lights-out-result { gap: .5rem; padding-inline: .6rem; }
   .lights-out-result strong { font-size: clamp(1.15rem, 5.5vw, 1.6rem); }
+  .lights-out-ranking.arcade-results .arcade-table-labels,
+  .lights-out-ranking.arcade-results .arcade-results-list > li { grid-template-columns: 30px minmax(0,1fr) 98px 45px; }
   .lights-out-signal { padding-top: clamp(35px, 10svh, 108px); }
 }
 

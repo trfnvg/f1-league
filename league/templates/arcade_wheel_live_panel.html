@@ -35,7 +35,7 @@
           <div class="arcade-wheel-leader">
             <span>{% if wheel_event.deadline > now %}Текущий лидер этапа{% else %}Победитель этапа{% endif %}</span>
             <strong>{{ wheel_leader.user.get_full_name|default:wheel_leader.user|player_name }}</strong>
-            <small>{% if arcade_game_key == "minesweeper" %}{{ wheel_leader.score }} мс · лучшее время с открытия зачёта{% elif arcade_game_key == "doodle_jump" %}{{ wheel_leader.score }} очк. · лучший забег с открытия зачёта{% else %}{{ wheel_leader.score }} очк. · лучший заезд с открытия зачёта{% endif %}</small>
+            <small>{% if wheel_leader_time %}{{ wheel_leader_time }} мс · лучшее время с открытия зачёта{% elif arcade_game_key == "minesweeper" %}{{ wheel_leader.score }} мс · лучшее время с открытия зачёта{% elif arcade_game_key == "doodle_jump" %}{{ wheel_leader.score }} очк. · лучший забег с открытия зачёта{% else %}{{ wheel_leader.score }} очк. · лучший заезд с открытия зачёта{% endif %}</small>
           </div>
         {% else %}
           <div class="arcade-wheel-leader is-empty">

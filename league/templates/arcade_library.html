@@ -11,7 +11,9 @@
   </section>
   {% endif %}
   <div class="library-section-heading"><h2>Библиотека игр</h2><span>Глобальные рекорды · без ограничения попыток</span></div>
-  <div class="library-grid">{% if vegas_shop_wallet %}<article class="library-card"><div class="library-card-copy"><p class="library-eyebrow">VEGAS PIT · МОИ ПРЕДМЕТЫ</p><h3>Лавка казино</h3><p>{{ contest.event.name }}. Купленные предметы сохранены; применить их можно до старта гонки.</p><a class="library-play" href="{% url 'league:vegas_public_shop' %}?wallet={{ vegas_shop_wallet.pk }}">Открыть инвентарь <span>↗</span></a></div></article>{% endif %}{% for game in games %}
+  <div class="library-grid">
+    {% if lights_out_bonus_url %}<article class="library-card"><div class="library-card-copy"><p class="library-eyebrow">ГАСНУТ ОГНИ · БОНУС ЭТАПА</p><h3>Колесо победителя</h3><p>{{ contest.event.name }}. Бонус доступен до старта гонки.</p><a class="library-play" href="{{ lights_out_bonus_url }}">Открыть колесо <span>↗</span></a></div></article>{% endif %}
+    {% if vegas_shop_wallet %}<article class="library-card"><div class="library-card-copy"><p class="library-eyebrow">VEGAS PIT · МОИ ПРЕДМЕТЫ</p><h3>Лавка казино</h3><p>{{ contest.event.name }}. Купленные предметы сохранены; применить их можно до старта гонки.</p><a class="library-play" href="{% url 'league:vegas_public_shop' %}?wallet={{ vegas_shop_wallet.pk }}">Открыть инвентарь <span>↗</span></a></div></article>{% endif %}{% for game in games %}
     <article class="library-card"><a class="library-cover" href="{{ game.url }}" tabindex="-1" aria-hidden="true"><img src="{% static game.cover %}" alt="" loading="lazy"></a><div class="library-card-copy"><p class="library-eyebrow">{{ game.subtitle }}</p><h3>{{ game.title }}</h3><p>{{ game.description }}</p><a class="library-play" href="{{ game.url }}">Играть <span>↗</span></a></div></article>
   {% empty %}<p class="library-empty">Постоянная библиотека пока пуста. Новые игры появятся здесь после открытия администратором.</p>{% endfor %}</div>
 </main>

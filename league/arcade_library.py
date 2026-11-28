@@ -19,6 +19,7 @@ from .services import get_selected_season
 from . import arcade_rewards as rewards
 
 GAMES = {
+    "lights-out": {"title": "Гаснут огни", "subtitle": "Яс-Марина · скорость реакции", "cover": "league/images/lights-out/grand-prix-cover.webp", "description": "Пять огней. Дождись, пока они погаснут, и стартуй. В зачёте побеждает самое короткое время."},
     "vegas": {"title": "Vegas Pit", "subtitle": "Лас-Вегас · F1-слот", "cover": "league/images/vegas/strip-helmet-v2-web.webp", "description": "40 линий, каскады, Wild и бонусные вращения. Только вымышленные деньги; в зачёте сравнивается баланс на дедлайн."},
     "tetris": {"title": "Pit Stack", "subtitle": "F1-тетрис · World Tour", "cover": "league/images/tetris-pit-garage-v1.png", "description": "Собирай линии на трассах Гран-при. Классический темп, мгновенный сброс и гоночный саундтрек."},
     "flappy": {"title": "Pit Lane Flight", "subtitle": "Банан Леклер · Flappy Bird", "cover": "league/images/arcade-flappy-cover-v1.png", "description": "Пролетай между воротами солнечного паддока и держи ритм."},
@@ -73,6 +74,9 @@ def contest_rows(contest):
         return [], 0
     if contest.game_key == "vegas":
         from .vegas_release import standings
+        return standings(contest)
+    if contest.game_key == "lights-out":
+        from .lights_out import standings
         return standings(contest)
     Attempt, _ = models_for(contest.game_key)
     attempts = Attempt.objects.filter(competition=contest, user__is_staff=False, is_excluded=False,
@@ -153,7 +157,7 @@ def library(request):
     if contest:
         contest = freeze(contest)
     # New releases lead the library; the selected competition has its own hero card.
-    newest_first = ("vegas", "tetris", "doodle_jump", "flappy")
+    newest_first = ("lights-out", "vegas", "tetris", "doodle_jump", "flappy")
     all_cards = [{**GAMES[key], "key": key, "url": reverse("league:arcade_game", args=[key])+"?fullscreen=1"} for key in newest_first]
     cards = [card for card in all_cards if card["key"] in permanent_games(settings)]
     now = timezone.now()
@@ -161,11 +165,19 @@ def library(request):
                         and contest.opened_at <= now < contest.event.deadline)
     current = next((card for card in all_cards if contest_open and card["key"] == contest.game_key), None)
     shop_wallet = None
+    lights_out_bonus_url = ""
     if request.user.is_authenticated and contest and contest.game_key == "vegas" and contest.event.deadline <= now:
         from .models import VegasWallet
         shop_wallet = VegasWallet.objects.filter(user=request.user, competition=contest).first()
+    if (request.user.is_authenticated and contest and contest.game_key == "lights-out"
+            and rewards.wheel_window_is_open(contest.event, now)):
+        winner = rewards.best_event_arcade_attempt(contest.event, through=now,
+            game_key=contest.game_key, opened_at=contest.opened_at)
+        if winner and winner.user_id == request.user.pk:
+            lights_out_bonus_url = reverse("league:arcade_game", args=[contest.game_key]) + "#arcade-wheel-panel"
     return render(request, "arcade_library.html", {"games": cards, "current_game": current,
         "vegas_shop_wallet": shop_wallet,
+        "lights_out_bonus_url": lights_out_bonus_url,
         "contest": contest, "contest_open": contest_open, "library_server_time": now,
         "arcade_settings_admin_url": reverse("league:arcade_control")})
 
@@ -177,6 +189,9 @@ def game(request, game_key):
     if game_key == "vegas":
         from .vegas_views import page
         return page(request, public=True)
+    if game_key == "lights-out":
+        from .lights_out import play
+        return play(request)
     settings, contest = selected_contest()
     require_game_access(request, game_key, settings, contest, allow_wheel=True)
     is_current = bool(contest and contest.game_key == game_key)
@@ -403,9 +418,8 @@ def control(request):
     selected_key = (selected_assignment.game_key if selected_assignment else
                     settings.active_game if selected_event and settings.competition_event_id == selected_event.pk and not settings.competition_opened_at else "")
     test_games = [
-        {"key": "lights-out", "title": "Гаснут огни", "genre": "Яс-Марина · скорость реакции",
-         "status": "Закрытый тест", "description": "Дождись, когда погаснут пять огней, и стартуй. Рекорд в миллисекундах.",
-         "cover": "league/images/lights-out/grand-prix-cover.webp", "url": reverse("league:lights_out_lab")},
+        {**GAMES["lights-out"], "key": "lights-out", "genre": "Скорость реакции",
+         "status": "Выпущена", "url": reverse("league:lights_out_lab")},
         {"key": "vegas", "title": "Vegas Pit", "genre": "F1 · мемный слот", "status": "Выпущена · отдельный тестовый баланс",
          "description": "40 линий, Wild, каскады и бесплатные вращения. Только игровые деньги, без влияния на зачёт.",
          "cover": "league/images/vegas/strip-v3.png", "url": reverse("league:vegas_lab")},
