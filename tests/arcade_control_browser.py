@@ -277,12 +277,14 @@ def run(engine, output):
                             expect(game).to_have_attribute('data-state', 'go')
                             expect(game.locator('.is-lit')).to_have_count(0)
                             assert page.evaluate('lightsOutSounds.length') == lamps_before + 5, (engine, width, 'Lights out stays silent')
+                            # Respect the anticipation window before submitting a valid reaction.
+                            page.wait_for_timeout(130)
                             press()
                             expect(game).to_have_attribute('data-state', 'result')
                             assert page.evaluate('lightsOutSounds.length') == lamps_before + 5, (engine, width, 'The reaction button stays silent')
                             expect(game.locator('[data-result]')).to_be_visible()
                             record = game.locator('[data-best]').inner_text()
-                            assert 0 < int(record.split()[0]) <= 10000
+                            assert 100 <= int(record.split()[0]) <= 10000
                             page.reload()
                             expect(game.locator('[data-best]')).to_have_text(record)
                             page.emulate_media(reduced_motion='reduce')

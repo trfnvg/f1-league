@@ -1,0 +1,96 @@
+// node tests/lights_out_timing.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const script = fs.readFileSync(new URL('../league/static/league/lights-out.js', import.meta.url), 'utf8');
+const timeOrigin = 1760000000000;
+const bestKey = 'fastlap-lights-out-best-42';
+
+function setup(legacyBest = null) {
+  let clock = 1000;
+  let nextFrame = 0;
+  const frames = new Map();
+  const store = new Map([['fastlap-lights-out-sound','off']]);
+  if (legacyBest !== null) store.set(bestKey, legacyBest);
+  const node = () => ({
+    dataset: {}, handlers: {}, hidden: true,
+    addEventListener(name, handler) { this.handlers[name] = handler; },
+    setAttribute() {},
+  });
+  const els = Object.fromEntries(['action','status','hint','audio','best','result','time'].map(id => [id,node()]));
+  const lamps = Array.from({length:5}, () => ({classList:{toggle(){}}}));
+  const game = {...node(), dataset: {playerId:'42',state:'ready'},
+    querySelector: selector => els[selector.slice(6,-1)], querySelectorAll: () => lamps};
+  const document = {...node(), querySelector: () => game};
+  vm.runInNewContext(script, {
+    document, performance:{now: () => clock,timeOrigin},
+    localStorage:{getItem: k => store.get(k) ?? null,setItem: (k,v) => store.set(k,String(v))},
+    requestAnimationFrame: fn => { frames.set(++nextFrame,fn); return nextFrame; },
+    cancelAnimationFrame: id => frames.delete(id),
+    Math: Object.assign(Object.create(Math),{random: () => 0}),
+  });
+
+  const key = (timeStamp = clock) => document.handlers.keydown({
+    code:'Space', target:els.action,timeStamp,preventDefault(){},
+  });
+  const touch = (timeStamp = clock) => els.action.handlers.pointerdown({
+    timeStamp,isPrimary:true,button:0,pointerType:'touch',pointerId:7,
+  });
+  const advanceFrame = ms => {
+    clock += ms;
+    const queued = [...frames.values()];
+    frames.clear();
+    queued.forEach(fn => fn());
+  };
+  function start() {
+    key();
+    assert.equal(game.dataset.state,'countdown');
+    advanceFrame(300);
+    for (let n=0; n<4; n++) advanceFrame(1000);
+    advanceFrame(450);
+    assert.equal(game.dataset.state,'go');
+    return clock;
+  }
+  return {
+    start, key, touch, advanceFrame, els, store,
+    phase: () => game.dataset.state,
+    advance: ms => { clock += ms; },
+  };
+}
+
+for (const early of [-5, 0, 1, 99.9]) {
+  const state = setup('1');
+  assert.equal(state.els.best.textContent,'—');
+  const go = state.start();
+  state.advance(180); // A delayed event must be judged at input time, not dispatch time.
+  state.key(go+early);
+  assert.equal(state.phase(),'false-start',`accepted anticipation at ${early} ms`);
+  assert.equal(state.els.result.hidden,true);
+  assert.equal(state.store.get(bestKey),'1'); // The legacy value is ignored, not overwritten by another foul.
+}
+
+const boundary = setup('1');
+const go = boundary.start();
+boundary.advance(230);
+boundary.touch(go+100);
+assert.equal(boundary.phase(),'result');
+assert.equal(boundary.els.best.textContent,'100 мс');
+assert.equal(boundary.store.get(bestKey),'100');
+
+const normal = setup('250');
+assert.equal(normal.els.best.textContent,'250 мс');
+const signal = normal.start();
+normal.advance(360);
+normal.key(timeOrigin + signal + 184.6);
+assert.equal(normal.phase(),'result');
+assert.equal(normal.els.time.textContent,185);
+assert.equal(normal.store.get(bestKey),'185');
+
+const timeout = setup();
+timeout.start();
+timeout.advanceFrame(10000);
+assert.equal(timeout.phase(),'expired');
+assert.equal(timeout.store.has(bestKey),false);
+
+console.log('Lights Out: anticipation, exact 100 ms threshold, delayed keyboard/touch, legacy records and timeout OK');

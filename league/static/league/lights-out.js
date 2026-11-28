@@ -14,6 +14,8 @@
   const bestKey = "fastlap-lights-out-best-" + game.dataset.playerId;
   const soundKey = "fastlap-lights-out-sound";
   const lampIntervalMs = 1000; // The interval between lamp cues in the supplied recording.
+  const minReactionMs = 100; // Ignore anticipation, including input just after the lights go out.
+  const maxReactionMs = 10000;
 
   function load(key) {
     try { return localStorage.getItem(key); } catch { return null; }
@@ -24,7 +26,7 @@
   }
 
   let best = Number(load(bestKey));
-  if (!Number.isFinite(best) || best < 1 || best > 10000) best = 0;
+  if (!Number.isInteger(best) || best < minReactionMs || best > maxReactionMs) best = 0;
   let soundEnabled = load(soundKey) !== "off";
   let audioContext;
   let audioOutput;
@@ -119,10 +121,11 @@
         nextLightAt = now + (lightCount === lamps.length ? 450 + Math.random() * 1850 : lampIntervalMs);
       } else {
         setLamps(0);
-        showPhase("go", "Огни погасли!", "Старт", "Жми сейчас");
+        // Timestamp the visual change in the frame that switches off the lamps.
         goAt = performance.now();
+        showPhase("go", "Огни погасли!", "Старт", "Жми сейчас");
       }
-    } else if (phase === "go" && now - goAt >= 10000) {
+    } else if (phase === "go" && now - goAt >= maxReactionMs) {
       endAttempt("expired", "Старт пропущен");
       return;
     }
@@ -135,11 +138,16 @@
       return;
     }
     if (phase === "go") {
-      const reaction = Math.max(1, Math.round(pressedAt - goAt));
-      if (reaction > 10000) {
+      const elapsed = pressedAt - goAt;
+      if (elapsed < minReactionMs) {
+        endAttempt("false-start", "Фальстарт · менее " + minReactionMs + " мс");
+        return;
+      }
+      if (elapsed > maxReactionMs) {
         endAttempt("expired", "Старт пропущен");
         return;
       }
+      const reaction = Math.round(elapsed);
       const improved = !best || reaction < best;
       if (improved) {
         best = reaction;
@@ -163,8 +171,11 @@
 
   function actionTime(event) {
     const now = performance.now();
-    // Some browsers and assistive tools use epoch timestamps or supply none.
-    return event.timeStamp > 0 && event.timeStamp <= now ? event.timeStamp : now;
+    const stamp = event.timeStamp;
+    if (stamp > 0 && stamp <= now) return stamp;
+    // Older event producers may use Unix time rather than the page's time origin.
+    const relative = stamp - performance.timeOrigin;
+    return relative > 0 && relative <= now ? relative : now;
   }
 
   action.addEventListener("pointerdown", event => {
