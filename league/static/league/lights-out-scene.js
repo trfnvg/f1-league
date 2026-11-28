@@ -18,20 +18,23 @@
       sections: [[9,109,112,116,9,1.05], [17,87,162,117,11,.76],
                  [9,31,146,95,10,.72], [108,120,194,123,7,.65]],
       crew: [[352,131,.7], [387,134,.85], [430,140,1.08], [464,142,1.13]],
-      trolley: [374,132,405,135,.85],
+      trolley: [374,129,405,132,.81],
       boards: [[388,106,10],[445,103,15]],
-      fence: [[268,119],[480,113],[480,151],[268,127]],
-      posts: [285,300,316,335,357,383,414,449,475],
+      // [x, top rail, concrete wall] for each panel joint, in artwork coordinates.
+      fence: [[263,120,128],[278,119,129],[291,119,131],[305,118,132],
+              [316,117,133],[329,116,135],[341,114,136],[361,113,138],
+              [387,111,142],[430,110,148],[477,108,154],[480,108,155]],
     },
     portrait: {
       w: 270, h: 480,
       sections: [[8,259,76,259,9,1.28], [20,230,106,255,10,.81],
                  [7,168,81,228,9,.78], [77,257,114,255,7,.6]],
       crew: [[167,257,.63], [194,260,.86], [218,268,1.05], [259,279,1.25]],
-      trolley: [171,257,193,262,.73],
+      trolley: [170,261,192,267,.71],
       boards: [[212,237,9],[245,229,12]],
-      fence: [[151,253],[270,267],[270,288],[151,258]],
-      posts: [163,178,197,218,241,263],
+      fence: [[151,253,258],[156,253,260],[163,253,262],[172,254,264],
+              [184,256,267],[198,258,272],[212,260,276],[231,263,283],
+              [259,267,292],[270,269,296]],
     },
   };
   const jerseys = [["#ffbd60","#e26c5c"],["#83e7bd","#339f9e"],["#ffc0b5","#ce5877"],
@@ -135,30 +138,59 @@
       ctx.fillRect(x+d*7+5,y-1,2,2);
       mechanic(x-2*d,y,s,1,step,true,d);
     }
-    if (fence) ctx.drawImage(fence,0,0);
+    if (fence) {
+      // Only repaint the fence where sprites cover it; the untouched mesh in
+      // the matte stays sharp and doesn't show a second, misaligned lattice.
+      ctx.globalCompositeOperation = "source-atop";
+      ctx.drawImage(fence,0,0);
+      ctx.globalCompositeOperation = "source-over";
+    }
   }
 
   function prepareFence() {
     fence = null;
-    // Redraw the original fence rails over the sprites. Its mesh is transparent
-    // and the mechanics never cross the concrete wall on the track side.
-    if (photo.complete && photo.naturalWidth) {
-      fence = document.createElement("canvas");
-      fence.width = shot.w;
-      fence.height = shot.h;
-      const layer = fence.getContext("2d");
-      const [[x0,y0],[x1,y1],[,b1],[,b0]] = shot.fence;
-      layer.beginPath();
-      const height = x => (x-x0)/(x1-x0);
-      for (const x of shot.posts) {
-        const top = y0+(y1-y0)*height(x);
-        layer.rect(x,top,1.25,b0+(b1-b0)*height(x)-top);
+    if (!photo.complete || !photo.naturalWidth) return;
+    fence = document.createElement("canvas");
+    fence.width = shot.w;
+    fence.height = shot.h;
+    const layer = fence.getContext("2d");
+    const panels = shot.fence;
+    const lerp = (a,b,t) => a+(b-a)*t;
+    layer.beginPath();
+    for (let i=1; i<panels.length; i++) {
+      const [x0,top0,bottom0] = panels[i-1];
+      const [x1,top1,bottom1] = panels[i];
+      // Rows converge in perspective like the mesh already in the scene.
+      for (let row=1; row<12; row++) {
+        layer.moveTo(x0,lerp(top0,bottom0,row/12));
+        layer.lineTo(x1,lerp(top1,bottom1,row/12));
       }
-      layer.moveTo(x0,y0); layer.lineTo(x1,y1); layer.lineTo(x1,y1+1.2); layer.lineTo(x0,y0+1.2); layer.closePath();
-      layer.clip();
-      layer.imageSmoothingEnabled = false;
-      layer.drawImage(photo,0,0,shot.w,shot.h);
+      const columns = Math.max(3, Math.round((x1-x0)/((bottom1-top1)/13)));
+      for (let col=1; col<columns; col++) {
+        const p = col/columns;
+        const x = lerp(x0,x1,p);
+        layer.moveTo(x,lerp(top0,top1,p));
+        layer.lineTo(x,lerp(bottom0,bottom1,p));
+      }
     }
+    layer.lineWidth = .44;
+    layer.strokeStyle = "#d8aaaa";
+    layer.stroke();
+
+    // Keep the heavy posts, handrail and wall from the original artwork.
+    layer.beginPath();
+    panels.forEach(([x,top,bottom],i) => {
+      layer.rect(x-.6,top,1.2,bottom-top);
+      if (!i) return;
+      const [prevX,prevTop,prevBottom] = panels[i-1];
+      layer.moveTo(prevX,prevTop-.55); layer.lineTo(x,top-.55);
+      layer.lineTo(x,top+.55); layer.lineTo(prevX,prevTop+.55); layer.closePath();
+      layer.moveTo(prevX,prevBottom); layer.lineTo(x,bottom);
+      layer.lineTo(x,shot.h); layer.lineTo(prevX,shot.h); layer.closePath();
+    });
+    layer.clip();
+    layer.imageSmoothingEnabled = false;
+    layer.drawImage(photo,0,0,shot.w,shot.h);
   }
 
   function refreshActors() {
