@@ -97,7 +97,7 @@ button { font: inherit; cursor: pointer; }
   background: linear-gradient(180deg, #090d14bf, #1017220a 26%, transparent 77%, #090c14e8);
 }
 
-.lights-out-header { display: flex; justify-content: space-between; align-items: start; gap: 1rem; }
+.lights-out-header { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: start; gap: 1rem; }
 .lights-out-back {
   display: inline-flex;
   align-items: center;
@@ -156,6 +156,7 @@ button { font: inherit; cursor: pointer; }
 .lights-out-best strong, .lights-out-result { font-variant-numeric: tabular-nums; }
 
 .lights-out-signal { align-self: start; justify-self: center; text-align: center; padding-top: clamp(24px, 5svh, 64px); }
+.lights-out-crossbeam { display: none; }
 .lights-out-gantry {
   position: relative;
   isolation: isolate;
@@ -197,6 +198,41 @@ button { font: inherit; cursor: pointer; }
   background: radial-gradient(circle, #ffe2a8 14%, #ff9564 28%, transparent 46%) 0 0 / 6px 6px, #ec3755;
   box-shadow: inset 0 3px #ff7c75, inset 0 -3px #b52254;
 }
+@media (min-width: 900px) and (min-height: 540px) {
+  .lights-out-signal {
+    position: absolute;
+    z-index: 0;
+    isolation: isolate;
+    top: clamp(115px, 18.2svh, 248px);
+    left: 50%;
+    padding-top: 0;
+    transform: translateX(-50%);
+  }
+  .lights-out-crossbeam {
+    display: block;
+    position: absolute;
+    z-index: -1;
+    top: -21px;
+    left: 50%;
+    width: clamp(340px, 37vw, 555px);
+    height: clamp(120px, 22.8svh, 260px);
+    overflow: visible;
+    transform: translateX(-50%);
+    fill: none;
+    pointer-events: none;
+  }
+  .lights-out-frame-base { stroke: #222833; stroke-width: 4; }
+  .lights-out-frame-detail { stroke: #555960; stroke-width: 1.1; }
+  .lights-out-gantry { gap: clamp(4px, .55vw, 9px); padding: 4px 6px; border-width: 1px; box-shadow: 0 2px #11151d, inset 0 1px #565557; }
+  .lights-out-gantry::before, .lights-out-gantry::after { display: none; }
+  .lights-out-gantry span {
+    width: clamp(21px, 2.25vw, 39px);
+    border-width: 2px;
+    background-size: 4px 4px;
+  }
+  .lights-out-gantry span.is-lit { background-size: 4px 4px; box-shadow: inset 0 1px #ff7c75, inset 0 -2px #b52254; }
+  .lights-out-signal .lights-out-status { font-size: clamp(.7rem, 1.1vw, .83rem); padding: .35rem .6rem; }
+}
 .lights-out-status {
   display: inline-block;
   max-width: min(80vw, 35rem);
@@ -211,7 +247,7 @@ button { font: inherit; cursor: pointer; }
 [data-state="go"] .lights-out-status { background: #254d42; color: #e6f5d6; }
 [data-state="false-start"] .lights-out-status { background: #671e25; }
 
-.lights-out-controls { width: min(100%, 370px); justify-self: center; text-align: center; position: relative; }
+.lights-out-controls { grid-row: 3; width: min(100%, 370px); justify-self: center; text-align: center; position: relative; }
 .lights-out-action {
   width: 100%;
   min-height: 60px;

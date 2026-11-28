@@ -9,7 +9,7 @@
   <title>Гаснут огни · Fastlap</title>
   {% if wheel_event %}<link rel="stylesheet" href="{% static 'league/arcade.css' %}">{% endif %}
   {% if not arcade_test_mode %}<link rel="stylesheet" href="{% static 'league/arcade-results.css' %}">{% endif %}
-  <link rel="stylesheet" href="{% static 'league/lights-out.css' %}?v=11-release">
+  <link rel="stylesheet" href="{% static 'league/lights-out.css' %}?v=12-grid-gantry">
 </head>
 <body>
   <main class="lights-out" data-lights-out data-player-id="{{ user.pk }}"
@@ -58,6 +58,10 @@
       </div>
     </header>
     <section class="lights-out-signal" aria-label="Стартовый светофор">
+      <svg class="lights-out-crossbeam" viewBox="0 0 440 174" aria-hidden="true" focusable="false">
+        <path class="lights-out-frame-base" d="M10 171V8H430V171M10 19H430M145 19V28M295 19V28"/>
+        <path class="lights-out-frame-detail" d="M13 8H427M13 20H427M20 19L36 8L52 19L68 8L84 19L100 8L116 19L132 8L148 19L164 8L180 19L196 8L212 19L228 8L244 19L260 8L276 19L292 8L308 19L324 8L340 19L356 8L372 19L388 8L404 19L420 8"/>
+      </svg>
       <div class="lights-out-gantry" aria-hidden="true">
         <span data-lamp></span><span data-lamp></span><span data-lamp></span><span data-lamp></span><span data-lamp></span>
       </div>
@@ -97,7 +101,7 @@
       {% if wheel_event %}{% include "arcade_wheel_live_panel.html" %}{% endif %}
     </div>
   {% endif %}
-  <script src="{% static 'league/lights-out.js' %}?v=10-release" defer></script>
+  <script src="{% static 'league/lights-out.js' %}?v=11-audio-ready" defer></script>
   <script src="{% static 'league/lights-out-scene.js' %}?v=5-grand-prix" defer></script>
   {% if wheel_event %}<script src="{% static 'league/arcade-wheel.js' %}" defer></script>{% endif %}
 </body>

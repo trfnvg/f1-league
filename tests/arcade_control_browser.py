@@ -214,8 +214,13 @@ def run(engine, output):
                             game = page.locator('[data-lights-out]')
                             expect(game.locator('h1')).to_have_text('Гаснут огни')
                             button = game.locator('[data-action]')
-                            press = button.tap if width == 390 else lambda: page.keyboard.press('Space')
+                            press = button.tap if width == 390 else button.click
                             expect(button).to_be_in_viewport()
+                            if width == 1440:
+                                lamp = game.locator('[data-lamp]').first.bounding_box()
+                                assert lamp['width'] < 40 and lamp['y'] < 190, lamp
+                                assert button.bounding_box()['y'] > 720
+                                expect(game.locator('.lights-out-crossbeam')).to_be_visible()
                             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
                             image = game.locator('picture img')
                             assert image.evaluate('img => img.naturalWidth > 0')

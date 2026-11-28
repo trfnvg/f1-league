@@ -37,13 +37,16 @@
   let audioOutput;
   let soundBuffer;
   let soundDownload;
-  let loadingSound = false;
+  let soundDecode;
+  let mediaCue;
+  let mediaPrimer;
+  let mediaReady = false;
   let frame = 0;
   let nextLightAt = 0;
   let lightCount = 0;
   let goAt = 0;
   let phase = "ready";
-  let pendingTouchStart = null;
+  let consumedPointerClick = false;
   let attemptId = null;
   let holdMs = null;
 
@@ -57,7 +60,9 @@
 
   function showSound() {
     audioButton.setAttribute("aria-pressed", String(soundEnabled));
+    audioButton.title = soundEnabled ? "Звук включён" : "Звук выключен";
     if (audioOutput) audioOutput.gain.value = soundEnabled ? 1 : 0;
+    if (!soundEnabled) mediaCue?.pause();
   }
 
   function downloadSound() {
@@ -73,35 +78,79 @@
     return soundDownload;
   }
 
-  function prepareSound() {
-    if (!soundEnabled) return;
+  function primeMediaCue() {
+    if (mediaReady) return Promise.resolve();
+    if (mediaPrimer) return mediaPrimer;
+    if (typeof Audio !== "function") return Promise.reject(new Error("Media audio unavailable"));
+    mediaCue ||= new Audio(game.dataset.soundUrl);
+    // Unlock a fallback in the same trusted gesture, without making a sound.
+    mediaCue.muted = true;
+    mediaPrimer = Promise.resolve(mediaCue.play()).then(() => {
+      mediaCue.pause();
+      mediaCue.currentTime = 0;
+      mediaReady = true;
+    }).finally(() => { mediaPrimer = null; });
+    return mediaPrimer;
+  }
+
+  function prepareWebAudio() {
     const AudioEngine = window.AudioContext || window.webkitAudioContext;
-    if (!AudioEngine) return;
-    try {
-      if (!audioContext) {
-        audioContext = new AudioEngine();
-        audioOutput = audioContext.createGain();
-        audioOutput.connect(audioContext.destination);
-      }
-      if (audioContext.state !== "running") audioContext.resume().catch(() => {});
-      if (!loadingSound && !soundBuffer) {
-        loadingSound = true;
-        downloadSound()
-          .then(data => data && audioContext.decodeAudioData(data.slice(0)))
-          .then(buffer => { soundBuffer = buffer; })
-          .catch(() => { /* The visual signal still works. */ })
-          .finally(() => { loadingSound = false; });
-      }
-    } catch { /* The visual signal still works. */ }
+    if (!AudioEngine) throw new Error("Web Audio unavailable");
+    if (!audioContext) {
+      audioContext = new AudioEngine();
+      audioOutput = audioContext.createGain();
+      audioOutput.connect(audioContext.destination);
+    }
+    const resumed = audioContext.state === "running" ? Promise.resolve() : audioContext.resume();
+    audioOutput.gain.value = 1;
+    if (!soundBuffer && !soundDecode) {
+      soundDecode = downloadSound().then(data => {
+        if (!data) throw new Error("Lamp sound unavailable");
+        return audioContext.decodeAudioData(data.slice(0));
+      }).then(buffer => { soundBuffer = buffer; })
+        .finally(() => { soundDecode = null; });
+    }
+    return Promise.all([resumed, soundDecode]);
+  }
+
+  function prepareSound() {
+    if (!soundEnabled || (soundBuffer && audioContext?.state === "running")) return null;
+    let webAudio, fallback;
+    try { webAudio = prepareWebAudio(); } catch (error) { webAudio = Promise.reject(error); }
+    try { fallback = primeMediaCue(); } catch (error) { fallback = Promise.reject(error); }
+    // Do not light the first lamp while both audio paths are still loading.
+    // The game still starts on a muted/restricted device or when the file fails.
+    let timer;
+    const timeLimit = new Promise(resolve => { timer = setTimeout(() => resolve(false), 1400); });
+    return Promise.race([Promise.any([webAudio, fallback]).then(() => true, () => false), timeLimit])
+      .then(ready => {
+        if (!ready && soundEnabled) audioButton.title = "Звук не запустился — попробуй переключить динамик";
+      }).finally(() => clearTimeout(timer));
   }
 
   function playLampSound() {
-    if (!soundEnabled || !soundBuffer || audioContext?.state !== "running") return;
-    const source = audioContext.createBufferSource();
-    source.buffer = soundBuffer;
-    source.connect(audioOutput);
-    source.onended = () => source.disconnect();
-    source.start();
+    if (!soundEnabled) return;
+    if (soundBuffer && audioContext?.state === "running") {
+      try {
+        const source = audioContext.createBufferSource();
+        source.buffer = soundBuffer;
+        source.connect(audioOutput);
+        source.onended = () => source.disconnect();
+        source.start();
+        return;
+      } catch { /* Use the prepared media player if the audio engine failed. */ }
+    }
+    if (mediaReady) {
+      const failed = () => {
+        mediaReady = false;
+        audioButton.title = "Браузер не воспроизвёл сигнал — попробуй переключить динамик";
+      };
+      try {
+        mediaCue.muted = false;
+        mediaCue.currentTime = 0;
+        void mediaCue.play().catch(failed);
+      } catch { failed(); }
+    }
   }
 
   function showPhase(value, message, label, instruction) {
@@ -236,11 +285,10 @@
       endAttempt("result", (improved && !ranked ? "Новый рекорд" : "Твоя реакция") + " · " + display + " мс", reaction);
       return;
     }
-    pendingTouchStart = null;
-    prepareSound();
+    const audioReady = prepareSound();
     result.hidden = true;
-    if (ranked) {
-      void startRankedAttempt();
+    if (ranked || audioReady) {
+      void startPreparedAttempt(audioReady);
       return;
     }
     beginCountdown();
@@ -254,19 +302,21 @@
     frame = requestAnimationFrame(tick);
   }
 
-  async function startRankedAttempt() {
+  async function startPreparedAttempt(audioReady) {
     action.disabled = true;
-    saveStatus.textContent = "";
+    if (saveStatus) saveStatus.textContent = "";
     showPhase("starting", "Готовим попытку…", "Подожди", "Пять огней зажгутся по очереди");
     try {
-      const data = await post(game.dataset.startUrl, {});
-      attemptId = data.attempt_id;
-      holdMs = data.hold_ms;
+      const [data] = await Promise.all([ranked ? post(game.dataset.startUrl, {}) : null, audioReady]);
+      if (data) {
+        attemptId = data.attempt_id;
+        holdMs = data.hold_ms;
+      }
       if (document.hidden) endAttempt("expired", "Попытка прервана");
       else beginCountdown();
     } catch (error) {
       showPhase("ready", "Старт не начался", "Ещё раз", "Попробуй ещё раз");
-      saveStatus.textContent = error.message;
+      if (saveStatus) saveStatus.textContent = error.message;
     } finally {
       action.disabled = false;
     }
@@ -283,24 +333,20 @@
 
   action.addEventListener("pointerdown", event => {
     if (action.disabled || !event.isPrimary || event.button !== 0) return;
-    if (event.pointerType !== "mouse" && phase !== "countdown" && phase !== "go") {
-      pendingTouchStart = event.pointerId;
+    consumedPointerClick = phase === "countdown" || phase === "go";
+    if (consumedPointerClick) press(actionTime(event));
+  });
+  action.addEventListener("pointercancel", () => {
+    consumedPointerClick = false;
+  });
+  action.addEventListener("click", event => {
+    // Start from a completed click/tap to unlock audio. In a running attempt,
+    // only pointerdown counts (the subsequent click must not restart the game).
+    if (consumedPointerClick && (event.detail > 0 || event.pointerType)) {
+      consumedPointerClick = false;
       return;
     }
     press(actionTime(event));
-  });
-  action.addEventListener("pointerup", event => {
-    // Begin on touch release to unlock audio. Measure reactions on touch down.
-    if (event.pointerId !== pendingTouchStart) return;
-    pendingTouchStart = null;
-    press(actionTime(event));
-  });
-  action.addEventListener("pointercancel", event => {
-    if (event.pointerId === pendingTouchStart) pendingTouchStart = null;
-  });
-  action.addEventListener("click", event => {
-    // Assistive technology and Enter trigger a click without pointerdown.
-    if (event.detail === 0) press(actionTime(event));
   });
   document.addEventListener("keydown", event => {
     if (event.code !== "Space" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -318,7 +364,7 @@
     soundEnabled = !soundEnabled;
     save(soundKey, soundEnabled ? "on" : "off");
     showSound();
-    if (soundEnabled) prepareSound();
+    if (soundEnabled) void prepareSound();
   });
 
   showBest();
