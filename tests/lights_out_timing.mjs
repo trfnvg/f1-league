@@ -61,7 +61,7 @@ function setup(legacyBest = null) {
 
 for (const early of [-5, -.01]) {
   const state = setup('1');
-  assert.equal(state.els.best.textContent,'1,00000 мс');
+  assert.equal(state.els.best.textContent,'1 мс');
   const go = state.start();
   state.advance(180); // A delayed event must be judged at input time, not dispatch time.
   state.key(go+early);
@@ -70,11 +70,11 @@ for (const early of [-5, -.01]) {
   assert.equal(state.store.get(bestKey),'1');
 }
 
-for (const [ms,display] of [[0,'0,00000'],[.00001,'0,00001'],[.00002,'0,00002'],[.02,'0,02000'],[1,'1,00000'],[57.6123456,'57,61235']]) {
+for (const [ms,display] of [[0,'0'],[.00001,'0,00001'],[.00002,'0,00002'],[.02,'0,02'],[1,'1'],[10,'10'],[183.4,'183,4'],[57.6123456,'57,61235']]) {
   const state = setup();
   assert.equal(state.els.best.textContent,'—');
   const go = state.start();
-  state.advance(75);
+  state.advance(240);
   state.touch(go+ms);
   assert.equal(state.phase(),'result');
   assert.equal(state.els.time.textContent,display);
@@ -83,19 +83,19 @@ for (const [ms,display] of [[0,'0,00000'],[.00001,'0,00001'],[.00002,'0,00002'],
 }
 
 const zero = setup('0');
-assert.equal(zero.els.best.textContent,'0,00000 мс');
+assert.equal(zero.els.best.textContent,'0 мс');
 const zeroSignal = zero.start();
 zero.advance(4);
 zero.key(zeroSignal+4);
 assert.equal(zero.store.get(bestKey),'0'); // A measured zero isn't an empty record.
 
 const normal = setup('250');
-assert.equal(normal.els.best.textContent,'250,00000 мс');
+assert.equal(normal.els.best.textContent,'250 мс');
 const signal = normal.start();
 normal.advance(360);
 normal.key(timeOrigin + signal + 184.625);
 assert.equal(normal.phase(),'result');
-assert.equal(normal.els.time.textContent,'184,62500');
+assert.equal(normal.els.time.textContent,'184,625');
 assert.equal(normal.store.get(bestKey),'184.625');
 
 const close = setup('183.40002');

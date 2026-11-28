@@ -212,14 +212,16 @@ def run(engine, output):
                         assert not errors, errors
                         if card['key'] == 'lights-out':
                             game = page.locator('[data-lights-out]')
+                            expect(game.locator('h1')).to_have_text('Гаснут огни')
                             button = game.locator('[data-action]')
                             press = button.tap if width == 390 else lambda: page.keyboard.press('Space')
                             expect(button).to_be_in_viewport()
                             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
                             image = game.locator('picture img')
                             assert image.evaluate('img => img.naturalWidth > 0')
-                            expected_scene = 'blue-hour-portrait.webp' if width == 390 else 'blue-hour-wide.webp'
+                            expected_scene = 'grand-prix-portrait.webp' if width == 390 else 'grand-prix-wide.webp'
                             assert image.evaluate('img => img.currentSrc').endswith(expected_scene)
+                            assert image.evaluate('img => Math.abs(img.width / img.height - img.naturalWidth / img.naturalHeight) < 0.01')
                             canvas = game.locator('[data-grid-actors]')
                             expect(game.locator('.grid-cloud')).to_have_count(0)
                             still_frame = canvas.evaluate('node => node.toDataURL()')
@@ -282,7 +284,7 @@ def run(engine, output):
                             assert page.evaluate('lightsOutSounds.length') == lamps_before + 5, (engine, width, 'The reaction button stays silent')
                             expect(game.locator('[data-result]')).to_be_visible()
                             record = game.locator('[data-best]').inner_text()
-                            assert re.fullmatch(r'\d+,\d{5} мс', record), record
+                            assert re.fullmatch(r'\d+(?:,\d{0,4}[1-9])? мс', record), record
                             assert 0 <= float(record.split()[0].replace(',', '.')) <= 10000
                             page.reload()
                             expect(game.locator('[data-best]')).to_have_text(record)

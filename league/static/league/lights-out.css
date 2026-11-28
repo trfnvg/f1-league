@@ -45,8 +45,8 @@ button { font: inherit; cursor: pointer; }
 /* One framebuffer for the matte, crowd, garage crew and moving light. */
 .grid-matte {
   --ratio: calc(16 / 9);
-  --sun-start: 22%;
-  --sun-travel: 20%;
+  --sun-start: 16%;
+  --sun-travel: 18%;
   position: absolute;
   left: 50%; top: 50%;
   width: max(100cqw, calc(100cqh * var(--ratio)));
@@ -58,7 +58,7 @@ button { font: inherit; cursor: pointer; }
 .grid-people { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .grid-atmosphere {
   overflow: hidden;
-  clip-path: polygon(23% 0,100% 0,66% 34%,62% 39%,62% 35%,59% 32%,54% 32%,50% 35%,45% 34%,42% 37%,39% 40%,39% 32%,34% 24%,30% 16%,26% 7%);
+  clip-path: polygon(17% 0,93% 0,81% 14%,70% 24%,65% 28%,63% 26%,54% 27%,49% 28%,43% 29%,39% 33%,37% 28%,27% 14%);
 }
 .grid-night {
   background: radial-gradient(ellipse 36% 58% at 50% 0%, #10182b 5%, #1c2639 60%, transparent 99%),
@@ -83,8 +83,8 @@ button { font: inherit; cursor: pointer; }
   background: linear-gradient(#e8c7a1 0 63%, #c49875 63% 84%, #a5725a 84%);
 }
 @media (max-aspect-ratio: 1/1) {
-  .grid-matte { --ratio: calc(9 / 16); --sun-start: 26%; --sun-travel: 16%; }
-  .grid-atmosphere { clip-path: polygon(8% 0,100% 0,100% 20%,69% 36%,64% 37%,56% 37%,44% 40%,39% 41%,35% 32%,29% 24%,25% 18%,16% 9%); }
+  .grid-matte { --ratio: calc(1051 / 1496); --sun-start: 27%; --sun-travel: 15%; }
+  .grid-atmosphere { clip-path: polygon(0 0,100% 0,100% 24%,84% 30%,72% 36%,65% 40%,61% 40%,53% 41%,46% 40%,41% 42%,36% 44%,34% 40%,17% 35%,0 29%); }
   .grid-sun { width: 5%; left: calc(63% - 11% * var(--dusk, 0)); }
   .grid-practicals { mask-image: linear-gradient(transparent 7%, #000 22% 49%, transparent 59%); }
 }

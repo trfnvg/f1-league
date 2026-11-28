@@ -43,7 +43,7 @@
   let pendingTouchStart = null;
 
   function formatReaction(ticks) {
-    return (ticks / ticksPerMs).toFixed(decimalPlaces).replace(".", ",");
+    return (ticks / ticksPerMs).toFixed(decimalPlaces).replace(/\.?0+$/, "").replace(".", ",");
   }
 
   function showBest() {
