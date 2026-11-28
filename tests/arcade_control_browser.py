@@ -221,8 +221,7 @@ def run(engine, output):
                             expected_scene = 'retro-portrait-apxgp.webp' if width == 390 else 'retro-wide-apxgp.webp'
                             assert image.evaluate('img => img.currentSrc').endswith(expected_scene)
                             canvas = game.locator('[data-grid-actors]')
-                            cloud = game.locator('.grid-cloud--near')
-                            expect(cloud).to_have_css('animation-name', 'none')
+                            expect(game.locator('.grid-cloud')).to_have_count(0)
                             still_frame = canvas.evaluate('node => node.toDataURL()')
                             page.emulate_media(reduced_motion='no-preference')
                             # Both halves contain actual animated sprites, using opposite sides of the matte.

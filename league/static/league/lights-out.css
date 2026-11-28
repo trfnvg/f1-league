@@ -37,27 +37,6 @@ button { font: inherit; cursor: pointer; }
   overflow: hidden;
 }
 .lights-out-scene picture img { display: block; width: 100%; height: 100%; object-fit: fill; }
-.grid-cloud {
-  position: absolute;
-  width: 21%;
-  height: 4%;
-  left: 24%;
-  top: 16%;
-  background: #ffd094;
-  box-shadow: inset 0 -6px #f48e7d;
-  clip-path: polygon(0 68%,9% 68%,9% 48%,24% 48%,24% 27%,42% 27%,42% 5%,62% 5%,62% 27%,73% 27%,73% 45%,86% 45%,86% 62%,100% 62%,100% 84%,83% 84%,83% 100%,7% 100%,7% 84%,0 84%);
-  opacity: calc(.38 - .36 * var(--night, 0));
-  animation: grid-cloud-drift 82s steps(100) -24s infinite;
-}
-.grid-cloud--near {
-  width: 28%; height: 3.4%; top: 28%;
-  animation-duration: 61s; animation-delay: -15s;
-  opacity: calc(.23 - .22 * var(--night, 0));
-}
-@keyframes grid-cloud-drift {
-  from { transform: translateX(-170%); }
-  to { transform: translateX(420%); }
-}
 [data-state="result"] .lights-out-scene { animation: lights-out-launch 680ms cubic-bezier(.2, .65, .25, 1) both; }
 @keyframes lights-out-launch {
   from { transform: scale(1); }
@@ -108,12 +87,9 @@ button { font: inherit; cursor: pointer; }
   .grid-atmosphere { clip-path: polygon(0 0,100% 0,100% 29%,73% 42%,73% 44%,58% 44%,49% 47%,36% 46.5%,41% 44%,38% 39%,35% 33%,31% 28%,22% 21%,10% 10%,0 10%); }
   .grid-sun { width: 7%; left: calc(63% - 11% * var(--dusk, 0)); }
   .grid-practicals { clip-path: polygon(0 22%, 45% 47%, 56% 47%, 100% 33%, 100% 59%, 56% 53%, 41% 53%, 0 54%); }
-  .grid-cloud { width: 44%; top: 24%; }
-  .grid-cloud--near { top: 35%; }
 }
-[data-state="countdown"] .grid-cloud, [data-state="go"] .grid-cloud { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
-  .grid-cloud, [data-state="result"] .lights-out-scene { animation: none; }
+  [data-state="result"] .lights-out-scene { animation: none; }
 }
 .lights-out::before {
   content: "";
