@@ -1,6 +1,18 @@
 # «Огни погасли»: панорамы Яс-Марины
 
-Каталог: `league/static/league/images/lights-out/`. Два самостоятельных ракурса, один и тот же подход к свету и движению. Игра загружает один WebP подходящего размера через `picture`.
+Каталог: `league/static/league/images/lights-out/`. Игра загружает одну из двух самостоятельных пиксельных панорам через `picture`: `retro-wide.webp` (1672 × 941) на широких экранах и `retro-portrait.webp` (941 × 1672) на вертикальных. `retro-cover.webp` — превью для каталога. Графика создана встроенным ImageGen и экспортирована в WebP.
+
+Актёры рисуются в `lights-out-scene.js` поверх неподвижной панорамы. Координаты заданы в виртуальных кадрах 480 × 270 и 270 × 480; при смене ракурса нужно заново привязать ряды зрителей, координаты механиков и передний край ограждения. CSS позиционирует панораму и слой спрайтов как единый кадр. Актёры и облака останавливаются на время старта и при системном ограничении движения. Ночная экспозиция не влияет на светофор.
+
+## Промпты для ретро-панорам
+
+> Use case: stylized-concept. Asset: actual background of a playable browser start reaction arcade, full-bleed edge to edge. Draw a warm, handcrafted late-1990s 32-bit console pixel-art racing game screenshot with clearly visible square pixel clusters at imagined 480 pixel framebuffer, crisp edges, dithered shades, exquisite hand placed pixel patterns, a tight jewel-tone palette. TRULY pixel art, not vector, not painting, not photo. Driver-eye first person looking directly along the Yas Marina start-finish straight from on the starting grid, huge beautiful cyan-and-deep-navy formula cockpit with orange-red accents, black tires, hands on wheel in bottom quarter. Perspective lines all aim near central horizon at 53% image height. Left richly populated terraced grandstand, cream scalloped canopy high above, rows of tiny individually readable pixel-art spectators wearing coral/mint/gold/cream; ONLY people, no flags. Right open colorful pit garages with warm amber windows, tires, illuminated timing monitors, mechanics at the doors, and a distinct horizontal low concrete wall with see-through metal safety mesh between pit lane and race track. Turquoise painted strips beside the track, violet hotel lattice near the horizon under marmalade-and-peach dusk sky, golden clouds, deep aubergine shadows. No painted sun disc because it will be animated. No text, UI, logo, start lights or overlay. Full-width, no border. Colorful and nostalgic!
+
+Для ПК: “Wide landscape 16:9. Crowds and pit doors visible well inside the outer 15% for viewport cropping.”
+
+Для телефона: “True vertical 9:16 composition for phones. Grandstand and pit boxes angle dramatically in toward the center, with readable fans and mechanics visible within the inner 80% width. Leave enough sky for starting lights above the horizon.”
+
+## Архив предыдущей фотореалистичной версии
 
 | Ракурс | Оригинал для веба | Версия повышенного разрешения |
 | --- | --- | --- |

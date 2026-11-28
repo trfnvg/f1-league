@@ -218,19 +218,28 @@ def run(engine, output):
                             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
                             image = game.locator('picture img')
                             assert image.evaluate('img => img.naturalWidth > 0')
-                            expected_scene = 'grid-portrait' if width == 390 else 'grid-wide'
+                            expected_scene = 'retro-portrait' if width == 390 else 'retro-wide'
                             assert expected_scene in image.evaluate('img => img.currentSrc')
-                            expect(game.locator('.grid-person')).to_have_count(0)
-                            cloud = game.locator('.lights-out-cloud--near')
-                            assert cloud.evaluate('img => img.naturalWidth > 0')
+                            canvas = game.locator('[data-grid-actors]')
+                            cloud = game.locator('.grid-cloud--near')
                             expect(cloud).to_have_css('animation-name', 'none')
+                            still_frame = canvas.evaluate('node => node.toDataURL()')
                             page.emulate_media(reduced_motion='no-preference')
-                            expect(game.locator('.grid-person--fan').first).to_be_visible()
-                            expect(game.locator('.grid-person--crew').first).to_be_visible()
-                            before = cloud.evaluate('img => getComputedStyle(img).transform')
+                            # Both halves contain actual animated sprites, using opposite sides of the matte.
+                            def actor_frame(side):
+                                return canvas.evaluate("""(node, side) => {
+                                  const half = node.width / 2;
+                                  return node.getContext('2d').getImageData(side * half, 0, half, node.height)
+                                    .data.reduce((hash, n) => (Math.imul(hash, 31) + n) | 0, 1);
+                                }""", side)
+                            initial = [actor_frame(0), actor_frame(1)]
                             page.wait_for_function(
-                                """before => getComputedStyle(document.querySelector('.lights-out-cloud--near')).transform !== before""",
-                                arg=before,
+                                """initial => {
+                                  const node = document.querySelector('[data-grid-actors]');
+                                  const half = node.width / 2, ctx = node.getContext('2d');
+                                  return [0, 1].every(side => ctx.getImageData(side * half, 0, half, node.height)
+                                    .data.reduce((h,n) => (Math.imul(h,31)+n)|0,1) !== initial[side]);
+                                }""", arg=initial,
                             )
                             page.evaluate('Math.random = () => 0.9')
                             page.evaluate("""() => {
@@ -254,6 +263,7 @@ def run(engine, output):
                             expect(game).to_have_attribute('data-sound-url', __import__('re').compile(r'/lights-out-lamp\.wav$'))
                             press()
                             expect(game).to_have_attribute('data-state', 'countdown')
+                            assert canvas.evaluate('node => node.toDataURL()') == still_frame
                             press()
                             expect(game).to_have_attribute('data-state', 'false-start')
                             lamps_before = page.evaluate('lightsOutSounds.length')

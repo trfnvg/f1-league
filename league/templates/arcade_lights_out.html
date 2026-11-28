@@ -5,9 +5,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="theme-color" content="#17131e">
+  <meta name="theme-color" content="#211741">
   <title>Огни погасли · Fastlap</title>
-  <link rel="stylesheet" href="{% static 'league/lights-out.css' %}?v=5-grid">
+  <link rel="stylesheet" href="{% static 'league/lights-out.css' %}?v=6-retro">
 </head>
 <body>
   <main class="lights-out" data-lights-out data-player-id="{{ user.pk }}"
@@ -15,18 +15,16 @@
     <div class="lights-out-scene" aria-hidden="true" data-server-ms="{{ server_ms|stringformat:'s' }}" data-deadline-ms="{{ deadline_ms|stringformat:'s' }}">
       <div class="grid-matte">
         <picture>
-          <source media="(max-aspect-ratio: 1/1)" sizes="max(100vw, 56.3vh)" srcset="{% static 'league/images/lights-out/grid-portrait.webp' %} 941w, {% static 'league/images/lights-out/grid-portrait-hd.webp' %} 1440w">
-          <img src="{% static 'league/images/lights-out/grid-wide.webp' %}" sizes="max(100vw, 177.8vh)" srcset="{% static 'league/images/lights-out/grid-wide.webp' %} 1672w, {% static 'league/images/lights-out/grid-wide-hd.webp' %} 3840w" alt="" width="1672" height="941" fetchpriority="high">
+          <source media="(max-aspect-ratio: 1/1)" srcset="{% static 'league/images/lights-out/retro-portrait.webp' %}">
+          <img src="{% static 'league/images/lights-out/retro-wide.webp' %}" alt="" width="1672" height="941" fetchpriority="high">
         </picture>
-        <div class="grid-people"></div>
+        <canvas class="grid-people" data-grid-actors></canvas>
         <div class="grid-night"></div>
         <div class="grid-practicals"></div>
         <div class="grid-atmosphere">
           <div class="grid-sun"></div>
-          <div class="lights-out-sky">
-            <img class="lights-out-cloud lights-out-cloud--far" src="{% static 'league/images/lights-out/yas-marina-clouds.webp' %}" alt="" decoding="async">
-            <img class="lights-out-cloud lights-out-cloud--near" src="{% static 'league/images/lights-out/yas-marina-clouds.webp' %}" alt="" decoding="async">
-          </div>
+          <div class="grid-cloud grid-cloud--far"></div>
+          <div class="grid-cloud grid-cloud--near"></div>
         </div>
       </div>
       <svg width="0" height="0" class="grid-filter"><defs><filter id="grid-grade" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
@@ -44,7 +42,7 @@
     <header class="lights-out-header">
       <div class="lights-out-heading">
         <a class="lights-out-back" href="{% url 'league:arcade_control' %}">← К тестированию</a>
-        <p>Абу-Даби · Финал сезона</p>
+        <p><span class="lights-out-round">Финал</span> Яс-Марина · Абу-Даби</p>
         <h1>Огни погасли</h1>
       </div>
       <div class="lights-out-tools">
@@ -71,6 +69,6 @@
     <noscript><p class="lights-out-noscript">Включи JavaScript, чтобы сыграть.</p></noscript>
   </main>
   <script src="{% static 'league/lights-out.js' %}?v=4-lamp-cadence" defer></script>
-  <script src="{% static 'league/lights-out-scene.js' %}?v=1" defer></script>
+  <script src="{% static 'league/lights-out-scene.js' %}?v=2-retro" defer></script>
 </body>
 </html>

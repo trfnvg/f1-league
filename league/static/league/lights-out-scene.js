@@ -4,56 +4,204 @@
   if (!scene) return;
   const matte = scene.querySelector(".grid-matte");
   const photo = matte.querySelector("picture img");
-  const people = matte.querySelector(".grid-people");
+  const game = scene.closest("[data-lights-out]");
+  const canvas = scene.querySelector("[data-grid-actors]");
+  const ctx = canvas.getContext("2d");
   const portrait = matchMedia("(max-aspect-ratio: 1/1)");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
-  // Hand-registered photographic patches, in art coordinates (not screen pixels).
-  // Only the shoulders/heads move; the wall, floor and foreground stay still.
+  // Sprite origins are their feet (or the railing for spectators). Coordinates
+  // are in the same virtual framebuffer as the matte, independent of crop.
   const shots = {
-    wide: { w: 1000, h: 562, fans: [
-      [11,135,16,24],[25,148,15,24],[45,149,14,21],[65,162,14,20],
-      [83,168,13,20],[103,171,12,19],[125,184,12,18],[147,182,11,16],
-      [170,192,11,15],[202,199,10,14],[228,203,9,13],[258,213,8,12],
-      [32,52,12,16],[85,72,11,15],[140,101,10,14],[191,120,9,13]],
-      crews: [[902,214,28,40],[968,218,22,28],[789,225,14,25],[729,236,13,21],[685,240,12,18]] },
-    portrait: { w: 506, h: 900, fans: [
-      [10,402,14,21],[22,413,14,20],[40,405,13,18],[58,419,13,17],
-      [80,420,11,17],[101,427,11,15],[121,425,10,13],[141,435,9,12],
-      [162,436,8,11],[14,308,12,17],[49,327,11,15],[83,349,10,13],[122,374,9,12]],
-      crews: [[479,419,20,25],[468,431,17,31],[432,427,14,25],[374,435,12,19]] },
+    wide: {
+      w: 480, h: 270,
+      sections: [[9,109,112,116,9,1.05], [17,87,162,117,11,.76],
+                 [9,31,146,95,10,.72], [108,120,194,123,7,.65]],
+      crew: [[352,131,.7], [387,134,.85], [430,140,1.08], [464,142,1.13]],
+      trolley: [374,132,405,135,.85],
+      boards: [[388,106,10],[445,103,15]],
+      fence: [[268,119],[480,113],[480,151],[268,127]],
+      posts: [285,300,316,335,357,383,414,449,475],
+    },
+    portrait: {
+      w: 270, h: 480,
+      sections: [[8,259,76,259,9,1.28], [20,230,106,255,10,.81],
+                 [7,168,81,228,9,.78], [77,257,114,255,7,.6]],
+      crew: [[167,257,.63], [194,260,.86], [218,268,1.05], [259,279,1.25]],
+      trolley: [171,257,193,262,.73],
+      boards: [[212,237,9],[245,229,12]],
+      fence: [[151,253],[270,267],[270,288],[151,258]],
+      posts: [163,178,197,218,241,263],
+    },
   };
-  function registerPeople() {
-    people.replaceChildren();
-    if (!photo.complete || !photo.naturalWidth) return;
-    const illumination = scene.querySelector(".grid-practicals");
-    illumination.style.backgroundImage = 'url("' + photo.currentSrc + '")';
-    illumination.style.filter = "url(#grid-emission)";
-    if (reduce.matches) return;
-    const shot = portrait.matches ? shots.portrait : shots.wide;
-    const patches = document.createDocumentFragment();
-    for (const [kind, points] of [["fan", shot.fans], ["crew", shot.crews]]) {
-      points.forEach(([x,y,w,h], i) => {
-        const node = document.createElement("i");
-        node.className = "grid-person grid-person--" + kind;
-        const {style} = node;
-        style.left = (x-w/2)/shot.w*100 + "%";
-        style.top = (y-h/2)/shot.h*100 + "%";
-        style.width = w/shot.w*100 + "%"; style.height = h/shot.h*100 + "%";
-        style.backgroundImage = 'url("' + photo.currentSrc + '")';
-        style.backgroundSize = shot.w/w*100 + "% " + shot.h/h*100 + "%";
-        style.backgroundPosition = (x-w/2)/(shot.w-w)*100 + "% " + (y-h/2)/(shot.h-h)*100 + "%";
-        style.setProperty("--period", (kind === "crew" ? 4.8 : 2.9) + (i%5)*.46 + "s");
-        style.setProperty("--delay", -(i*1.71 + .8) + "s");
-        patches.append(node);
-      });
+  const jerseys = [["#ffbd60","#e26c5c"],["#83e7bd","#339f9e"],["#ffc0b5","#ce5877"],
+    ["#ffebbd","#b290b4"],["#96cefb","#7177bb"],["#f39365","#ac4e53"]];
+  const teams = [["#f5b45d","#bd5d56"],["#59c9bf","#307083"],["#ea8cac","#954c7a"]];
+  const ink = "#29203d";
+  const skin = ["#ffd192", "#e9a273", "#b87965"];
+  let actorTimer;
+  let shot, fans, fence;
+  const epoch = performance.now();
+  let reactionAt = -Infinity;
+
+  // Arms, torsos and legs are separate pixel shapes. Movement changes the pose,
+  // not the background texture: no shivering slices of fences or bleachers.
+  function fan({x,y,s,i}, mood) {
+    const [light,shade] = jerseys[i % jerseys.length];
+    const face = skin[i % skin.length];
+    const hop = mood === 2 ? 1 : 0;
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.scale(s,s);
+    const rect = (c,x,y,w,h) => { ctx.fillStyle = c; ctx.fillRect(x,y-hop,w,h); };
+    rect(ink,-3,-5,6,5);
+    rect(shade,-2,-5,4,5);
+    rect(light,-2,-5,3,3);
+    rect(face,-1,-8,3,3);
+    rect(ink,-1,-9,3,1);
+    if (mood) {
+      rect(light,-4,-7,2,3);
+      rect(face,-4,-8,1,1);
+      rect(light,2,mood === 2 ? -8 : -6,2,3);
+      rect(face,3,mood === 2 ? -9 : -7,1,1);
+    } else {
+      rect(shade,2,-4,2,2);
     }
-    people.append(patches);
+    ctx.restore();
   }
-  photo.addEventListener("load", registerPeople);
-  portrait.addEventListener("change", registerPeople);
-  reduce.addEventListener("change", registerPeople);
-  registerPeople();
+
+  function mechanic(x,y,s,team,motion,walking,direction = 1) {
+    const [light,shade] = teams[team % teams.length];
+    const bend = !walking && motion > 1;
+    const k = walking ? motion % 2 : 0;
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.scale(s*direction,s);
+    const rect = (c,x,y,w,h) => { ctx.fillStyle = c; ctx.fillRect(x,y,w,h); };
+    rect("#302444",-4,-1,9,1);
+    rect(ink,-3-k,-5,2,5-k);
+    rect(ink,1+k,-5+k,2,5-k);
+    rect(shade,-3,-10,6,6);
+    rect(light,-3,-10,5,4);
+    rect("#fbdeaa",-2,-10,2,1);
+    rect(ink,bend ? 1 : -2,bend ? -12 : -15,5,4);
+    rect(light,bend ? 1 : -2,bend ? -12 : -15,4,1);
+    rect("#95d9d7",bend ? 3 : 0,bend ? -11 : -14,3,1);
+    rect(shade,2,-9+k,bend ? 5 : 3,2);
+    rect("#ffc88b",bend ? 6 : 4,-8+k,1,2);
+    if (!walking) {
+      rect(ink,6,-6,5,5);
+      rect("#635477",7,-5,3,3);
+      rect("#9a8da1",8,-4,1,1);
+    }
+    ctx.restore();
+  }
+
+  function draw(now, still) {
+    if (!ctx) return;
+    const t = still ? 0 : now - epoch;
+    const cheer = !still && now - reactionAt < 2400;
+    ctx.clearRect(0, 0, shot.w, shot.h);
+    for (const person of fans) {
+      const beat = ((t - person.x*21 + person.row*130) % 4300 + 4300) % 4300;
+      const mood = still ? 0 : cheer ? 1 + Math.floor((t/145 + person.i)%2) :
+        beat < 700 ? (beat < 260 ? 1 : 2) : beat > 3400 && person.i % 9 === 0 ? 1 : 0;
+      fan(person, mood);
+    }
+    shot.boards.forEach(([x,y,width],i) => {
+      for (let col = 0; col < width; col += 2) {
+        ctx.fillStyle = (col+i+Math.floor(t/330))%5 < 2 ? "#a1f6b9" : "#3c8e91";
+        ctx.fillRect(x+col,y-Math.floor(col/5),1,1);
+        ctx.fillRect(x+col,y+2-Math.floor(col/5),1,1);
+      }
+    });
+    shot.crew.forEach(([x,y,s],i) => mechanic(x,y,s,i,Math.floor(t/260+i*1.1)%8,false));
+    if (shot.trolley.length) {
+      const [x0,y0,x1,y1,s] = shot.trolley;
+      const cycle = (t%9200)/9200;
+      const p = 1 - Math.abs(2*cycle-1);
+      const x = Math.round(x0+(x1-x0)*p);
+      const y = Math.round(y0+(y1-y0)*p);
+      const d = cycle < .5 ? 1 : -1;
+      const step = Math.floor(t/150);
+      ctx.fillStyle = "#26233d";
+      ctx.fillRect(x+d*7-2,y-8,9,7);
+      ctx.fillStyle = "#7a7393";
+      ctx.fillRect(x+d*7-2,y-8,9,2);
+      ctx.fillStyle = "#ffc36c";
+      ctx.fillRect(x+d*7-3,y-3,11,2);
+      ctx.fillStyle = ink;
+      ctx.fillRect(x+d*7-2,y-1,2,2);
+      ctx.fillRect(x+d*7+5,y-1,2,2);
+      mechanic(x-2*d,y,s,1,step,true,d);
+    }
+    if (fence) ctx.drawImage(fence,0,0);
+  }
+
+  function prepareFence() {
+    fence = null;
+    // Redraw the original fence rails over the sprites. Its mesh is transparent
+    // and the mechanics never cross the concrete wall on the track side.
+    if (photo.complete && photo.naturalWidth) {
+      fence = document.createElement("canvas");
+      fence.width = shot.w;
+      fence.height = shot.h;
+      const layer = fence.getContext("2d");
+      const [[x0,y0],[x1,y1],[,b1],[,b0]] = shot.fence;
+      layer.beginPath();
+      const height = x => (x-x0)/(x1-x0);
+      for (const x of shot.posts) {
+        const top = y0+(y1-y0)*height(x);
+        layer.rect(x,top,1.25,b0+(b1-b0)*height(x)-top);
+      }
+      layer.moveTo(x0,y0); layer.lineTo(x1,y1); layer.lineTo(x1,y1+1.2); layer.lineTo(x0,y0+1.2); layer.closePath();
+      layer.clip();
+      layer.imageSmoothingEnabled = false;
+      layer.drawImage(photo,0,0,shot.w,shot.h);
+    }
+  }
+
+  function refreshActors() {
+    clearTimeout(actorTimer);
+    if (!ctx || document.hidden) return;
+    const still = reduce.matches || ["countdown","go"].includes(game.dataset.state);
+    draw(performance.now(), still);
+    if (!still) actorTimer = setTimeout(refreshActors, 100);
+  }
+
+  function frameScene() {
+    shot = portrait.matches ? shots.portrait : shots.wide;
+    canvas.width = shot.w;
+    canvas.height = shot.h;
+    fans = [];
+    shot.sections.forEach(([x0,y0,x1,y1,spacing,s], row) => {
+      for (let x=x0; x<=x1; x+=spacing) {
+        const i = fans.length;
+        fans.push({x,y:y0+(y1-y0)*(x-x0)/(x1-x0),s:s*(1-(x-x0)/(x1-x0)*.37),i,row});
+      }
+    });
+    prepareFence();
+    refreshActors();
+  }
+  function registerLights() {
+    if (!photo.complete || !photo.naturalWidth) return;
+    const lamps = scene.querySelector(".grid-practicals");
+    lamps.style.backgroundImage = 'url("' + photo.currentSrc + '")';
+    prepareFence();
+    refreshActors();
+  }
+  photo.addEventListener("load", registerLights);
+  portrait.addEventListener("change", frameScene);
+  reduce.addEventListener("change", refreshActors);
+  document.addEventListener("visibilitychange", refreshActors);
+  window.addEventListener("pagehide", () => clearTimeout(actorTimer));
+  window.addEventListener("pageshow", refreshActors);
+  new MutationObserver(() => {
+    if (game.dataset.state === "result") reactionAt = performance.now();
+    refreshActors();
+  }).observe(game, { attributeFilter: ["data-state"] });
+  frameScene();
+  registerLights();
 
   // Anchor the shared seven-day sunset to server time rather than the player's clock.
   const serverTime = Number(scene.dataset.serverMs);
@@ -75,7 +223,7 @@
     matte.style.setProperty("--dusk", p.toFixed(6));
     matte.style.setProperty("--night", night.toFixed(6));
     matte.style.setProperty("--sun-visible", (1-smooth(clamp((p-.62)/.2))).toFixed(5));
-    saturation.setAttribute("values", (1 - .78 * night).toFixed(5));
+    saturation.setAttribute("values", (1 - .58 * night).toFixed(5));
     for (let c=0; c<channels.length; c++) {
       channels[c].setAttribute("type", "table");
       channels[c].setAttribute("tableValues", nightCurves[c].map((v,i) =>
