@@ -59,24 +59,34 @@ function setup(legacyBest = null) {
   };
 }
 
-for (const early of [-5, 0, 1, 99.9]) {
+for (const early of [-5, -.01]) {
   const state = setup('1');
-  assert.equal(state.els.best.textContent,'—');
+  assert.equal(state.els.best.textContent,'1,0 мс');
   const go = state.start();
   state.advance(180); // A delayed event must be judged at input time, not dispatch time.
   state.key(go+early);
   assert.equal(state.phase(),'false-start',`accepted anticipation at ${early} ms`);
   assert.equal(state.els.result.hidden,true);
-  assert.equal(state.store.get(bestKey),'1'); // The legacy value is ignored, not overwritten by another foul.
+  assert.equal(state.store.get(bestKey),'1');
 }
 
-const boundary = setup('1');
-const go = boundary.start();
-boundary.advance(230);
-boundary.touch(go+100);
-assert.equal(boundary.phase(),'result');
-assert.equal(boundary.els.best.textContent,'100,0 мс');
-assert.equal(boundary.store.get(bestKey),'100');
+for (const [ms,display] of [[0,'0,0'],[.02,'0,0'],[.2,'0,2'],[1,'1,0'],[57.6,'57,6']]) {
+  const state = setup();
+  assert.equal(state.els.best.textContent,'—');
+  const go = state.start();
+  state.advance(75);
+  state.touch(go+ms);
+  assert.equal(state.phase(),'result');
+  assert.equal(state.els.time.textContent,display);
+  assert.equal(state.els.best.textContent,display+' мс');
+}
+
+const zero = setup('0');
+assert.equal(zero.els.best.textContent,'0,0 мс');
+const zeroSignal = zero.start();
+zero.advance(4);
+zero.key(zeroSignal+4);
+assert.equal(zero.store.get(bestKey),'0'); // A measured zero isn't an empty record.
 
 const normal = setup('250');
 assert.equal(normal.els.best.textContent,'250,0 мс');
@@ -105,4 +115,4 @@ timeout.advanceFrame(10000);
 assert.equal(timeout.phase(),'expired');
 assert.equal(timeout.store.has(bestKey),false);
 
-console.log('Lights Out: 100 ms threshold, tenths of a millisecond, ties, legacy records and timeout OK');
+console.log('Lights Out: genuine false starts, sub-ms records, zero, ties and timeout OK');

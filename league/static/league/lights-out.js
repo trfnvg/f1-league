@@ -14,7 +14,6 @@
   const bestKey = "fastlap-lights-out-best-" + game.dataset.playerId;
   const soundKey = "fastlap-lights-out-sound";
   const lampIntervalMs = 1000; // The interval between lamp cues in the supplied recording.
-  const minReactionMs = 100; // Ignore anticipation, including input just after the lights go out.
   const maxReactionMs = 10000;
   const ticksPerMs = 10; // Compare at the same 0.1 ms resolution that the player sees.
 
@@ -26,9 +25,9 @@
     try { localStorage.setItem(key, value); } catch { /* Private mode can deny storage. */ }
   }
 
-  const savedBestMs = Number(load(bestKey));
-  let best = savedBestMs >= minReactionMs && savedBestMs <= maxReactionMs
-    ? Math.round(savedBestMs * ticksPerMs) : 0;
+  const savedBestMs = Number(load(bestKey)?.trim() || NaN);
+  let best = savedBestMs >= 0 && savedBestMs <= maxReactionMs
+    ? Math.round(savedBestMs * ticksPerMs) : null;
   let soundEnabled = load(soundKey) !== "off";
   let audioContext;
   let audioOutput;
@@ -47,7 +46,7 @@
   }
 
   function showBest() {
-    bestDisplay.textContent = best ? formatReaction(best) + " мс" : "—";
+    bestDisplay.textContent = best === null ? "—" : formatReaction(best) + " мс";
   }
 
   function showSound() {
@@ -145,16 +144,12 @@
     }
     if (phase === "go") {
       const elapsed = pressedAt - goAt;
-      if (elapsed < minReactionMs) {
-        endAttempt("false-start", "Фальстарт · менее " + minReactionMs + " мс");
-        return;
-      }
       if (elapsed > maxReactionMs) {
         endAttempt("expired", "Старт пропущен");
         return;
       }
       const reaction = Math.round(elapsed * ticksPerMs);
-      const improved = !best || reaction < best;
+      const improved = best === null || reaction < best;
       if (improved) {
         best = reaction;
         save(bestKey, best / ticksPerMs); // Storage still uses milliseconds, including old whole-ms records.
