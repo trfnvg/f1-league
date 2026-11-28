@@ -218,7 +218,7 @@ def run(engine, output):
                             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
                             image = game.locator('picture img')
                             assert image.evaluate('img => img.naturalWidth > 0')
-                            expected_scene = 'retro-portrait-apxgp.webp' if width == 390 else 'retro-wide-apxgp.webp'
+                            expected_scene = 'blue-hour-portrait.webp' if width == 390 else 'blue-hour-wide.webp'
                             assert image.evaluate('img => img.currentSrc').endswith(expected_scene)
                             canvas = game.locator('[data-grid-actors]')
                             expect(game.locator('.grid-cloud')).to_have_count(0)

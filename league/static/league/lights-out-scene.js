@@ -15,60 +15,89 @@
   const shots = {
     wide: {
       w: 480, h: 270,
-      sections: [[9,109,112,116,9,1.05], [17,87,162,117,11,.76],
-                 [9,31,146,95,10,.72], [108,120,194,123,7,.65]],
-      crew: [[352,131,.7], [387,134,.85], [430,140,1.08], [464,142,1.13]],
-      trolley: [374,129,405,132,.81],
-      boards: [[388,106,10],[445,103,15]],
+      // [x, foot y, scale, team apparel, gesture]. The near row is part of
+      // the painting; these miniature actors live in specific seats behind it.
+      fans: [[79,65,.9,"williams","turn"],[117,87,.86,"mclaren","clap"],
+             [130,92,.73,"redbull","turn"],[144,96,.76,"mercedes","salute"],
+             [154,111,.83,"ferrari","clap"],[165,110,.7,"redbull","turn"],
+             [172,115,.71,"mercedes","clap"],[185,115,.6,"mclaren","salute"],
+             [198,117,.56,"williams","turn"]],
+      crew: [[314,127,.61],[369,130,.79],[405,133,.81],[458,141,.96]],
+      trolley: [337,127,365,132,.73],
+      boards: [[430,87,13],[451,88,7]],
       // [x, top rail, concrete wall] for each panel joint, in artwork coordinates.
-      fence: [[263,120,128],[278,119,129],[291,119,131],[305,118,132],
-              [316,117,133],[329,116,135],[341,114,136],[361,113,138],
-              [387,111,142],[430,110,148],[477,108,154],[480,108,155]],
+      fence: [[263,116,120],[277,116,122],[296,116,124],[316,115,126],
+              [333,115,129],[354,114,131],[375,113,133],[390,113,135],
+              [411,112,137],[451,111,141],[480,110,145]],
     },
     portrait: {
       w: 270, h: 480,
-      sections: [[8,259,76,259,9,1.28], [20,230,106,255,10,.81],
-                 [7,168,81,228,9,.78], [77,257,114,255,7,.6]],
-      crew: [[167,257,.63], [194,260,.86], [218,268,1.05], [259,279,1.25]],
-      trolley: [170,261,192,267,.71],
-      boards: [[212,237,9],[245,229,12]],
-      fence: [[151,253,258],[156,253,260],[163,253,262],[172,254,264],
-              [184,256,267],[198,258,272],[212,260,276],[231,263,283],
-              [259,267,292],[270,269,296]],
+      fans: [[45,164,.86,"ferrari","clap"],[64,175,.9,"williams","turn"],
+             [76,183,.73,"mercedes","salute"],[87,193,.85,"mclaren","clap"],
+             [94,199,.72,"redbull","turn"],[102,204,.65,"mercedes","clap"],
+             [106,211,.74,"ferrari","salute"],[115,214,.57,"mclaren","clap"]],
+      crew: [[173,218,.59],[190,223,.67],[214,229,.78],[251,243,.83]],
+      trolley: [185,217,207,224,.68],
+      boards: [[215,196,7],[260,193,8]],
+      fence: [[151,211,215],[161,211,217],[171,212,221],[182,213,224],
+              [190,214,227],[205,216,231],[230,218,237],[265,223,247],[270,224,249]],
     },
   };
-  const jerseys = [["#ffbd60","#e26c5c"],["#83e7bd","#339f9e"],["#ffc0b5","#ce5877"],
-    ["#ffebbd","#b290b4"],["#96cefb","#7177bb"],["#f39365","#ac4e53"]];
-  const teams = [["#f5b45d","#bd5d56"],["#59c9bf","#307083"],["#ea8cac","#954c7a"]];
-  const ink = "#29203d";
-  const skin = ["#ffd192", "#e9a273", "#b87965"];
+  // Team apparel: jacket, shadow, cap, and embroidered accent.
+  const jerseys = {
+    ferrari: ["#9e4741","#592c30","#9c352f","#e1bd66"],
+    mclaren: ["#c2814b","#704a34","#2b3034","#d79152"],
+    redbull: ["#3b4960","#242d43","#323c58","#be6a56"],
+    mercedes: ["#565b60","#313b43","#727776","#78aaa5"],
+    williams: ["#537089","#2c405a","#405b70","#b7bdc5"],
+  };
+  const teams = [["#ab8460","#665049"],["#76858a","#4b5863"],["#9a5142","#613d3b"]];
+  const ink = "#20242e";
+  const skin = ["#e8b689","#c79774","#987057","#ba896b","#d5a488"];
   let actorTimer;
   let shot, fans, fence;
   const epoch = performance.now();
   let reactionAt = -Infinity;
 
-  // Arms, torsos and legs are separate pixel shapes. Movement changes the pose,
-  // not the background texture: no shivering slices of fences or bleachers.
-  function fan({x,y,s,i}, mood) {
-    const [light,shade] = jerseys[i % jerseys.length];
+  // Each fan has a costume and one readable gesture. No free-floating props.
+  function fan([x,y,s,team,gesture], i, t, resultAge, still) {
+    const [light,shade,cap,patch] = jerseys[team];
     const face = skin[i % skin.length];
-    const hop = mood === 2 ? 1 : 0;
+    const period = 4700 + (i * 1079) % 7600;
+    const phase = (t + i * 1327) % period;
+    const cheer = resultAge - (200 + (1291*i)%970);
+    const active = !still && (phase < 570 || (cheer >= 0 && cheer < 800 && i % 3 !== 1));
+    const pose = active && gesture === "clap" ? (cheer >= 0 && cheer < 800 ? cheer : phase) : 0;
+    const lean = active && gesture === "turn" ? 1 : 0;
+    const facing = i % 4 === 1 ? -1 : 1;
+    const broad = i % 3 === 0 ? 1 : 0;
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
-    ctx.scale(s,s);
-    const rect = (c,x,y,w,h) => { ctx.fillStyle = c; ctx.fillRect(x,y-hop,w,h); };
-    rect(ink,-3,-5,6,5);
-    rect(shade,-2,-5,4,5);
-    rect(light,-2,-5,3,3);
-    rect(face,-1,-8,3,3);
-    rect(ink,-1,-9,3,1);
-    if (mood) {
-      rect(light,-4,-7,2,3);
-      rect(face,-4,-8,1,1);
-      rect(light,2,mood === 2 ? -8 : -6,2,3);
-      rect(face,3,mood === 2 ? -9 : -7,1,1);
+    ctx.scale(s*facing,s);
+    const rect = (c,x,y,w,h) => { ctx.fillStyle = c; ctx.fillRect(x,y,w,h); };
+    rect(ink,-3-broad,-4,7+2*broad,4);
+    rect(shade,-3-broad,-5,7+2*broad,4);
+    rect(light,-2,-5,5,4);
+    rect(patch,-1,-4,1,1);
+    rect(face,-2+lean,-9,4,4);
+    rect(ink,-2+lean,-8,1,3);
+    rect(cap,-2+lean,-10,4,2);
+    rect(cap,1+lean,-9,3,1);
+    rect(patch,1+lean,-10,1,1);
+    if (i % 4 === 2) rect(patch,-2,-5,5,1); // Scarf over the collar.
+    if (gesture === "clap" && active) {
+      const open = Math.floor(pose/130)%2 === 0;
+      rect(light,-4,-4,3,2);
+      rect(light,3,-4,2,2);
+      rect(face,open ? -2 : -1,-5,1,2);
+      rect(face,open ? 2 : 0,-5,1,2);
+    } else if (gesture === "salute" && active && cheer >= 0 && cheer < 800) {
+      rect(light,3,-6,2,4);
+      rect(light,4,-9,2,4);
+      rect(face,4,-10,2,1);
     } else {
-      rect(shade,2,-4,2,2);
+      rect(light,3,-3,2,2);
+      rect(face,4,-2,1,1);
     }
     ctx.restore();
   }
@@ -103,40 +132,47 @@
   function draw(now, still) {
     if (!ctx) return;
     const t = still ? 0 : now - epoch;
-    const cheer = !still && now - reactionAt < 2400;
     ctx.clearRect(0, 0, shot.w, shot.h);
-    for (const person of fans) {
-      const beat = ((t - person.x*21 + person.row*130) % 4300 + 4300) % 4300;
-      const mood = still ? 0 : cheer ? 1 + Math.floor((t/145 + person.i)%2) :
-        beat < 700 ? (beat < 260 ? 1 : 2) : beat > 3400 && person.i % 9 === 0 ? 1 : 0;
-      fan(person, mood);
-    }
+    fans.forEach((person,i) => fan(person,i,t,now-reactionAt,still));
     shot.boards.forEach(([x,y,width],i) => {
       for (let col = 0; col < width; col += 2) {
-        ctx.fillStyle = (col+i+Math.floor(t/330))%5 < 2 ? "#a1f6b9" : "#3c8e91";
+        ctx.fillStyle = (col+i+Math.floor(t/540))%5 < 2 ? "#a1c1a9" : "#406363";
         ctx.fillRect(x+col,y-Math.floor(col/5),1,1);
         ctx.fillRect(x+col,y+2-Math.floor(col/5),1,1);
       }
     });
-    shot.crew.forEach(([x,y,s],i) => mechanic(x,y,s,i,Math.floor(t/260+i*1.1)%8,false));
+    shot.crew.forEach(([x,y,s],i) => {
+      const work = (t + i*1369)%(4900+i*930);
+      mechanic(x,y,s,i,!still && work > 1900 && work < 3700 ? 2 : 0,false);
+    });
     if (shot.trolley.length) {
       const [x0,y0,x1,y1,s] = shot.trolley;
-      const cycle = (t%9200)/9200;
-      const p = 1 - Math.abs(2*cycle-1);
+      const cycle = still ? .065 : (t%14200)/14200;
+      const p = Math.max(0, Math.min(1, (1 - Math.abs(2*cycle-1) - .13)/.74));
       const x = Math.round(x0+(x1-x0)*p);
       const y = Math.round(y0+(y1-y0)*p);
-      const d = cycle < .5 ? 1 : -1;
-      const step = Math.floor(t/150);
-      ctx.fillStyle = "#26233d";
-      ctx.fillRect(x+d*7-2,y-8,9,7);
-      ctx.fillStyle = "#7a7393";
-      ctx.fillRect(x+d*7-2,y-8,9,2);
-      ctx.fillStyle = "#ffc36c";
-      ctx.fillRect(x+d*7-3,y-3,11,2);
+      // The cart stops at either end while the mechanic walks around it.
+      // Keep its position independent of which direction the mechanic faces.
+      let side = cycle < .5 ? -1 : 1;
+      let turn = 0;
+      if (cycle >= .435 && cycle <= .565) {
+        turn = (cycle-.435)/.13;
+        side = -1+2*turn;
+      } else if (cycle >= .935 || cycle < .065) {
+        turn = (cycle >= .935 ? cycle-.935 : cycle+.065)/.13;
+        side = 1-2*turn;
+      }
+      const step = !still && (p > 0 && p < 1 || turn > 0 && turn < 1) ? Math.floor(t/180) : 0;
+      mechanic(x+side*8,y-4*Math.sin(Math.PI*turn),s,1,step,true,side < 0 ? 1 : -1);
+      ctx.fillStyle = "#242831";
+      ctx.fillRect(x-4,y-8,9,7);
+      ctx.fillStyle = "#626975";
+      ctx.fillRect(x-4,y-8,9,2);
+      ctx.fillStyle = "#a98960";
+      ctx.fillRect(x-5,y-3,11,2);
       ctx.fillStyle = ink;
-      ctx.fillRect(x+d*7-2,y-1,2,2);
-      ctx.fillRect(x+d*7+5,y-1,2,2);
-      mechanic(x-2*d,y,s,1,step,true,d);
+      ctx.fillRect(x-4,y-1,2,2);
+      ctx.fillRect(x+3,y-1,2,2);
     }
     if (fence) {
       // Only repaint the fence where sprites cover it; the untouched mesh in
@@ -205,13 +241,7 @@
     shot = portrait.matches ? shots.portrait : shots.wide;
     canvas.width = shot.w;
     canvas.height = shot.h;
-    fans = [];
-    shot.sections.forEach(([x0,y0,x1,y1,spacing,s], row) => {
-      for (let x=x0; x<=x1; x+=spacing) {
-        const i = fans.length;
-        fans.push({x,y:y0+(y1-y0)*(x-x0)/(x1-x0),s:s*(1-(x-x0)/(x1-x0)*.37),i,row});
-      }
-    });
+    fans = shot.fans;
     prepareFence();
     refreshActors();
   }
@@ -245,9 +275,9 @@
   const channels = scene.querySelector("feComponentTransfer").children;
   const saturation = scene.querySelector("feColorMatrix");
   // Nonlinear exposure keeps garage lights and canopy LEDs lit at night.
-  const nightCurves = [[.006,.026,.052,.082,.125,.185,.29,.56,.97],
-                      [.012,.034,.067,.106,.16,.23,.36,.66,.98],
-                      [.027,.055,.094,.145,.209,.29,.43,.73,1]];
+  const nightCurves = [[.006,.058,.112,.163,.224,.309,.43,.65,.97],
+                      [.012,.068,.133,.194,.254,.35,.48,.71,.98],
+                      [.026,.091,.163,.226,.30,.40,.55,.76,1]];
   function relight() {
     const time = serverTime + (Date.now() - opened);
     const p = deadline && serverTime ? clamp(1 - (deadline-time)/week) : 0;
@@ -255,7 +285,7 @@
     matte.style.setProperty("--dusk", p.toFixed(6));
     matte.style.setProperty("--night", night.toFixed(6));
     matte.style.setProperty("--sun-visible", (1-smooth(clamp((p-.62)/.2))).toFixed(5));
-    saturation.setAttribute("values", (1 - .58 * night).toFixed(5));
+    saturation.setAttribute("values", (1 - .35 * night).toFixed(5));
     for (let c=0; c<channels.length; c++) {
       channels[c].setAttribute("type", "table");
       channels[c].setAttribute("tableValues", nightCurves[c].map((v,i) =>
