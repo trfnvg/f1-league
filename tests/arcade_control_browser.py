@@ -282,7 +282,7 @@ def run(engine, output):
                             assert page.evaluate('lightsOutSounds.length') == lamps_before + 5, (engine, width, 'The reaction button stays silent')
                             expect(game.locator('[data-result]')).to_be_visible()
                             record = game.locator('[data-best]').inner_text()
-                            assert re.fullmatch(r'\d+,\d мс', record), record
+                            assert re.fullmatch(r'\d+,\d{5} мс', record), record
                             assert 0 <= float(record.split()[0].replace(',', '.')) <= 10000
                             page.reload()
                             expect(game.locator('[data-best]')).to_have_text(record)

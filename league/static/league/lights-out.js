@@ -15,7 +15,8 @@
   const soundKey = "fastlap-lights-out-sound";
   const lampIntervalMs = 1000; // The interval between lamp cues in the supplied recording.
   const maxReactionMs = 10000;
-  const ticksPerMs = 10; // Compare at the same 0.1 ms resolution that the player sees.
+  const decimalPlaces = 5;
+  const ticksPerMs = 10 ** decimalPlaces; // Compare at the same resolution that the player sees.
 
   function load(key) {
     try { return localStorage.getItem(key); } catch { return null; }
@@ -42,7 +43,7 @@
   let pendingTouchStart = null;
 
   function formatReaction(ticks) {
-    return (ticks / ticksPerMs).toFixed(1).replace(".", ",");
+    return (ticks / ticksPerMs).toFixed(decimalPlaces).replace(".", ",");
   }
 
   function showBest() {

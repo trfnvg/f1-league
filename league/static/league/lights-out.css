@@ -275,6 +275,8 @@ button { font: inherit; cursor: pointer; }
   .lights-out-header { gap: .5rem; }
   .lights-out-tools { flex-direction: column-reverse; align-items: end; gap: .35rem; }
   .lights-out-best { min-width: 72px; padding: .45rem .55rem; }
+  .lights-out-result { gap: .5rem; padding-inline: .6rem; }
+  .lights-out-result strong { font-size: clamp(1.15rem, 5.5vw, 1.6rem); }
   .lights-out-signal { padding-top: clamp(35px, 10svh, 108px); }
 }
 
