@@ -17,7 +17,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from . import arcade_library as library
 from .calendar_event_sync import thursday_deadline
-from .models import ArcadeCompetition, ArcadeSettings, Event, LightsOutAttempt, RaceCalendarRound, Season
+from .models import ArcadeCompetition, ArcadeSettings, Event, LeagueSeasonEntry, LightsOutAttempt, RaceCalendarRound, Season
 
 
 GAME = "lights-out"
@@ -29,6 +29,7 @@ MIN_HOLD_MS = 450
 MAX_HOLD_MS = 2300
 MAX_STARTS_PER_MINUTE = 40
 MAX_ATTEMPT_AGE = timedelta(seconds=25)
+LEAGUE_BOARD_LIMIT = 5
 
 
 def format_ticks(ticks):
@@ -69,26 +70,58 @@ def standings(contest):
             finished_at__gt=contest.event.deadline)) if contest.opened_at else ([], 0)
 
 
-def board_data(user, contest):
+def league_board_for(request, contest, rows):
+    """Project the current arcade standings onto the viewer's active league."""
+    entries = LeagueSeasonEntry.objects.filter(
+        membership__is_active=True, membership__league_id=F("league_season__league_id"),
+        league_season__league__archived_at__isnull=True,
+    )
+    if contest:
+        entries = entries.filter(league_season__season__year=contest.event.season_year)
+    else:
+        entries = entries.filter(league_season__season__is_active=True)
+    own_entries = list(entries.filter(membership__user=request.user).select_related(
+        "league_season__league").order_by("league_season__league__created_at", "league_season__league_id"))
+    remembered = request.session.get("active_friend_league")
+    own = next((e for e in own_entries if str(e.league_season.league_id) == remembered),
+               own_entries[0] if own_entries else None)
+    if not own:
+        return None
+    members = set(entries.filter(league_season_id=own.league_season_id, membership__user__is_active=True,
+        membership__user__is_staff=False).values_list("membership__user_id", flat=True))
+    leaders = []
+    for row in rows:
+        if row["user_id"] in members:
+            leaders.append({"rank": len(leaders) + 1, "username": row["username"],
+                            "score_label": format_ticks(row["score"]),
+                            "is_current_user": row["user_id"] == request.user.pk})
+            if len(leaders) == LEAGUE_BOARD_LIMIT:
+                break
+    return {"name": own.league_season.league.name, "rows": leaders}
+
+
+def board_data(request, contest):
     if contest:
         rows, total = (contest.standings, contest.total_attempts) if contest.frozen_at else standings(contest)
     else:
         rows, total = rows_for(LightsOutAttempt.objects.all())
+    user = request.user
     mine = next((row for row in rows if row["user_id"] == user.pk), None)
     return {"best": mine["score"] if mine else None,
             "best_label": format_ticks(mine["score"]) + " мс" if mine else "—", "total": total,
+            "league_board": league_board_for(request, contest, rows),
             "rows": [{**row, "score_label": format_ticks(row["score"]),
                       "is_current_user": row["user_id"] == user.pk} for row in rows[:20]]}
 
 
-def practice(request, deadline=None):
+def practice(request, deadline=None, league_board=None):
     now = timezone.now()
     if deadline is None:
         year = (Season.objects.filter(is_active=True).values_list("year", flat=True).first()
                 or timezone.localdate(now).year)
         deadline = finale_deadline(year)
     return render(request, "arcade_lights_out.html", {
-        "arcade_test_mode": True, "server_ms": int(now.timestamp() * 1000),
+        "arcade_test_mode": True, "server_ms": int(now.timestamp() * 1000), "league_board": league_board,
         "deadline_ms": int(deadline.timestamp() * 1000) if deadline else "",
     })
 
@@ -109,8 +142,6 @@ def play(request):
     settings, contest = library.selected_contest()
     library.require_game_access(request, GAME, settings, contest, allow_wheel=True)
     contest = contest if contest and contest.game_key == GAME else None
-    if request.user.is_staff:
-        return practice(request, contest.event.deadline if contest else None)
     if contest:
         contest = library.freeze(contest)
     now = timezone.now()
@@ -118,7 +149,9 @@ def play(request):
     free_play = GAME in library.permanent_games(settings)
     shown_contest = contest if active or (contest and contest.frozen_at and not free_play) else None
     deadline = contest.event.deadline if contest else None
-    results = board_data(request.user, shown_contest)
+    results = board_data(request, shown_contest)
+    if request.user.is_staff:
+        return practice(request, deadline, results["league_board"])
     context = {
         **results, "server_ms": int(now.timestamp() * 1000),
         "deadline_ms": int(deadline.timestamp() * 1000) if deadline else "",
@@ -196,7 +229,7 @@ def finish(request):
     attempt = LightsOutAttempt.objects.select_for_update().get(pk=stub.pk, user=request.user)
     if attempt.finished_at:
         if attempt.score is not None and attempt.score == ticks:
-            return JsonResponse(board_data(request.user, contest))
+            return JsonResponse(board_data(request, contest))
         return JsonResponse({"error": "Попытка уже завершена."}, status=409)
     now = timezone.now()
     attempt.finished_at = now
@@ -214,4 +247,4 @@ def finish(request):
         return JsonResponse({"error": "Время попытки не соответствует отсчёту."}, status=400)
     attempt.score = ticks
     attempt.save(update_fields=("score",))
-    return JsonResponse(board_data(request.user, contest))
+    return JsonResponse(board_data(request, contest))

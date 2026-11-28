@@ -313,6 +313,78 @@ button { font: inherit; cursor: pointer; }
 .lights-out-ranking.arcade-results .arcade-results-list > li { grid-template-columns: 44px minmax(0,1fr) 160px 100px; }
 .lights-out-ranking.arcade-results .arcade-results-list > li > .arcade-record-score { font-size: clamp(.74rem, 2.1vw, 1.1rem); }
 
+.lights-out-league {
+  grid-row: 3;
+  align-self: end;
+  justify-self: start;
+  width: min(100%, 260px);
+  margin-bottom: .65rem;
+  border: 1px solid #696254;
+  border-top: 2px solid #b89060;
+  background: #121922f2;
+  box-shadow: 3px 3px #090d15b0;
+  font: .76rem/1.4 "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.lights-out-league summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  gap: .65rem;
+  padding: .5rem .7rem;
+  cursor: pointer;
+  list-style: none;
+}
+.lights-out-league summary::-webkit-details-marker { display: none; }
+.lights-out-league-caption { min-width: 0; display: grid; gap: .12rem; }
+.lights-out-league-caption strong { color: #e8c598; font-size: .69rem; letter-spacing: .085em; text-transform: uppercase; }
+.lights-out-league-caption span, .lights-out-league-player {
+  color: #f3ecdd;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lights-out-league-arrow {
+  flex: none;
+  width: .45rem;
+  height: .45rem;
+  border-right: 1px solid #e8c598;
+  border-bottom: 1px solid #e8c598;
+  transform: translateY(-1px) rotate(45deg);
+}
+.lights-out-league[open] .lights-out-league-arrow { transform: translateY(1px) rotate(225deg); }
+.lights-out-league ol { margin: 0; padding: 0; list-style: none; }
+.lights-out-league li {
+  display: grid;
+  grid-template-columns: 1.35rem minmax(0,1fr) max-content;
+  gap: .4rem;
+  align-items: center;
+  min-height: 30px;
+  padding: .32rem .7rem;
+  border-top: 1px solid #363b42;
+}
+.lights-out-league li:first-child .lights-out-league-rank,
+.lights-out-league li strong { color: #e8c598; }
+.lights-out-league-rank { color: #abb3be; }
+.lights-out-league li.is-you { background: #273442; }
+.lights-out-league li.lights-out-league-empty { display: block; color: #abb3be; }
+@media (min-width: 1000px) and (min-height: 540px) {
+  .lights-out-league {
+    position: absolute;
+    grid-row: auto;
+    top: clamp(162px, 34svh, 350px);
+    left: max(5vw, env(safe-area-inset-left));
+    width: clamp(202px, 19vw, 285px);
+    margin: 0;
+  }
+}
+@media (max-width: 999px), (max-height: 539px) {
+  .lights-out.has-league-board { grid-template-rows: auto minmax(135px, 1fr) auto auto; }
+  .has-league-board .lights-out-controls { grid-row: 4; }
+  .has-league-board .lights-out-result { position: static; transform: none; width: max-content; max-width: 100%; margin: 0 auto .55rem; }
+}
+
 @media (max-width: 600px) {
   .lights-out {
     padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))

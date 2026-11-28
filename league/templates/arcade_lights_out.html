@@ -9,10 +9,10 @@
   <title>Гаснут огни · Fastlap</title>
   {% if wheel_event %}<link rel="stylesheet" href="{% static 'league/arcade.css' %}">{% endif %}
   {% if not arcade_test_mode %}<link rel="stylesheet" href="{% static 'league/arcade-results.css' %}">{% endif %}
-  <link rel="stylesheet" href="{% static 'league/lights-out.css' %}?v=12-grid-gantry">
+  <link rel="stylesheet" href="{% static 'league/lights-out.css' %}?v=13-league-board">
 </head>
 <body>
-  <main class="lights-out" data-lights-out data-player-id="{{ user.pk }}"
+  <main class="lights-out{% if league_board %} has-league-board{% endif %}" data-lights-out data-player-id="{{ user.pk }}"
     data-sound-url="{% static 'league/audio/lights-out-lamp.wav' %}" data-state="ready"
     {% if not arcade_test_mode %}data-ranked data-best-ticks="{{ best|default_if_none:''|stringformat:'s' }}"
       data-event-id="{% if ranking_event %}{{ ranking_event.pk|stringformat:'s' }}{% endif %}"
@@ -67,6 +67,23 @@
       </div>
       <p class="lights-out-status" role="status" aria-atomic="true" data-status>{% if arcade_test_mode or scoring_open %}Готов к старту?{% else %}Приём результатов завершён{% endif %}</p>
     </section>
+    {% if league_board %}
+    <details class="lights-out-league" data-league-board>
+      <summary>
+        <span class="lights-out-league-caption"><strong>Топ лиги</strong><span data-league-name title="{{ league_board.name }}">{{ league_board.name }}</span></span>
+        <span class="lights-out-league-arrow" aria-hidden="true"></span>
+      </summary>
+      <ol data-league-rows aria-label="Лучшее время в лиге">
+        {% for row in league_board.rows %}
+          <li{% if row.is_current_user %} class="is-you"{% endif %}>
+            <span class="lights-out-league-rank">{{ row.rank|stringformat:"02d" }}</span>
+            <span class="lights-out-league-player" title="{{ row.username }}">{{ row.username }}</span>
+            <strong>{{ row.score_label }} мс</strong>
+          </li>
+        {% empty %}<li class="lights-out-league-empty">У игроков лиги пока нет результатов.</li>{% endfor %}
+      </ol>
+    </details>
+    {% endif %}
     <footer class="lights-out-controls">
       <p class="lights-out-result" data-result hidden>
         <span class="lights-out-result-label">Реакция</span>
@@ -101,7 +118,7 @@
       {% if wheel_event %}{% include "arcade_wheel_live_panel.html" %}{% endif %}
     </div>
   {% endif %}
-  <script src="{% static 'league/lights-out.js' %}?v=11-audio-ready" defer></script>
+  <script src="{% static 'league/lights-out.js' %}?v=12-league-board" defer></script>
   <script src="{% static 'league/lights-out-scene.js' %}?v=5-grand-prix" defer></script>
   {% if wheel_event %}<script src="{% static 'league/arcade-wheel.js' %}" defer></script>{% endif %}
 </body>

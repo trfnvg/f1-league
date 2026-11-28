@@ -9,7 +9,10 @@ from django.utils import timezone
 from .arcade_library import freeze
 from .arcade_rewards import best_event_arcade_attempt
 from .lights_out import format_ticks
-from .models import ArcadeCompetition, ArcadeSettings, Event, LightsOutAttempt, Prediction, Season
+from .models import (
+    ArcadeCompetition, ArcadeSettings, Event, League, LeagueMembership, LeagueSeason, LeagueSeasonEntry,
+    LightsOutAttempt, Prediction, Season,
+)
 
 
 @override_settings(STORAGES={
@@ -55,6 +58,15 @@ class LightsOutReleaseTests(TestCase):
         with patch("league.lights_out.timezone.now", return_value=when or attempt.started_at + timedelta(seconds=8)):
             return self.client.post(self.finish, data={"attempt_id": attempt.pk, "reaction_ticks": ticks},
                                     content_type="application/json")
+
+    def make_league(self, name, *members):
+        group = League.objects.create(owner=members[0], name=name)
+        season = LeagueSeason.objects.create(league=group, season_id=Season.objects.get(year=self.event.season_year).pk,
+                                             start_event=self.event)
+        for user in members:
+            LeagueSeasonEntry.objects.create(league_season=season, first_event=self.event,
+                membership=LeagueMembership.objects.create(league=group, user=user))
+        return group
 
     def test_draft_does_not_publish_then_admin_can_open(self):
         self.assertEqual(self.client.get(self.play).status_code, 404)
@@ -134,3 +146,38 @@ class LightsOutReleaseTests(TestCase):
     def test_time_label_does_not_pad_fractional_zeroes(self):
         self.assertEqual([format_ticks(x) for x in [None, 0, 1, 5_701_000, 18_340_000]],
                          ["—", "0", "0,00001", "57,01", "183,4"])
+
+    def test_league_top_uses_same_stage_and_updates_after_saving(self):
+        contest = self.assign("publish")
+        mates = [self.rival] + [User.objects.create_user(f"league-racer-{i}") for i in range(5)]
+        self.make_league("Моя линия старта", self.player, *mates)
+        outsider = User.objects.create_user("outside-racer")
+        finished = self.now + timedelta(seconds=10)
+        LightsOutAttempt.objects.create(user=outsider, competition=contest, score=0, finished_at=finished, hold_ms=500)
+        LightsOutAttempt.objects.create(user=self.rival, score=1, finished_at=finished, hold_ms=500)  # free play
+        for i, mate in enumerate(mates, 1):
+            LightsOutAttempt.objects.create(user=mate, competition=contest, score=i*100, finished_at=finished, hold_ms=500)
+        page = self.client.get(self.play)
+        self.assertContains(page, "Моя линия старта")
+        self.assertEqual(page.context["rows"][0]["username"], outsider.username)
+        board = page.context["league_board"]
+        self.assertEqual([r["username"] for r in board["rows"]], [u.username for u in mates[:5]])
+        self.assertEqual(board["rows"][0]["score_label"], "0,001")
+        saved = self.complete(self.issue(), 1)
+        self.assertEqual(saved.status_code, 200)
+        leaders = saved.json()["league_board"]["rows"]
+        self.assertEqual(leaders[0], {"rank": 1, "username": self.player.username,
+                                     "score_label": "0,00001", "is_current_user": True})
+
+    def test_league_selection_never_accepts_a_nonmember_scope(self):
+        self.assign("publish")
+        group = self.make_league("Первая лига", self.player)
+        other = self.make_league("Выбранная лига", self.player, self.rival)
+        private = self.make_league("Чужая лига", self.rival)
+        for remembered, expected in [(other, other.name), (private, group.name)]:
+            session = self.client.session
+            session["active_friend_league"] = str(remembered.pk)
+            session.save()
+            self.assertEqual(self.client.get(self.play).context["league_board"]["name"], expected)
+        self.client.force_login(User.objects.create_user("no-league"))
+        self.assertIsNone(self.client.get(self.play).context["league_board"])

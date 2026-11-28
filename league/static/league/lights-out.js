@@ -13,6 +13,8 @@
   const time = game.querySelector("[data-time]");
   const ranked = game.dataset.ranked !== undefined;
   const saveStatus = game.querySelector("[data-save-status]");
+  const leagueBoard = game.querySelector("[data-league-board]");
+  const wideBoard = leagueBoard && window.matchMedia("(min-width: 1000px) and (min-height: 540px)");
   const bestKey = "fastlap-lights-out-best-" + game.dataset.playerId;
   const soundKey = "fastlap-lights-out-sound";
   const lampIntervalMs = 1000; // The interval between lamp cues in the supplied recording.
@@ -217,6 +219,37 @@
       fragment.append(row);
     }
     list.replaceChildren(fragment);
+    updateLeagueBoard(data.league_board);
+  }
+
+  function updateLeagueBoard(data) {
+    if (!leagueBoard) return;
+    leagueBoard.hidden = !data;
+    if (!data) return;
+    const name = leagueBoard.querySelector("[data-league-name]");
+    name.textContent = name.title = data.name;
+    const fragment = document.createDocumentFragment();
+    for (const record of data.rows) {
+      const row = document.createElement("li");
+      if (record.is_current_user) row.className = "is-you";
+      const rank = document.createElement("span");
+      rank.className = "lights-out-league-rank";
+      rank.textContent = String(record.rank).padStart(2, "0");
+      const player = document.createElement("span");
+      player.className = "lights-out-league-player";
+      player.textContent = player.title = record.username;
+      const time = document.createElement("strong");
+      time.textContent = record.score_label + " мс";
+      row.append(rank, player, time);
+      fragment.append(row);
+    }
+    if (!data.rows.length) {
+      const row = document.createElement("li");
+      row.className = "lights-out-league-empty";
+      row.textContent = "У игроков лиги пока нет результатов.";
+      fragment.append(row);
+    }
+    leagueBoard.querySelector("[data-league-rows]").replaceChildren(fragment);
   }
 
   async function saveAttempt(reaction) {
@@ -295,6 +328,7 @@
   }
 
   function beginCountdown() {
+    if (leagueBoard && !wideBoard.matches) leagueBoard.open = false;
     setLamps(0);
     goAt = 0;
     nextLightAt = performance.now() + 300;
@@ -350,7 +384,7 @@
   });
   document.addEventListener("keydown", event => {
     if (event.code !== "Space" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const focusedControl = event.target.closest?.("a, button, input, select, textarea, [contenteditable]");
+    const focusedControl = event.target.closest?.("a, button, summary, input, select, textarea, [contenteditable]");
     if (focusedControl && focusedControl !== action) return;
     event.preventDefault();
     if (!event.repeat) press(actionTime(event));
@@ -369,5 +403,9 @@
 
   showBest();
   showSound();
+  if (wideBoard) {
+    leagueBoard.open = wideBoard.matches;
+    wideBoard.addEventListener("change", event => { leagueBoard.open = event.matches; });
+  }
   if (soundEnabled) downloadSound();
 })();
