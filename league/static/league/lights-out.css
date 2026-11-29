@@ -126,6 +126,15 @@ button { font: inherit; cursor: pointer; }
   color: #d3b88d;
 }
 .lights-out-timing-head strong { color: #fff3d7; white-space: nowrap; }
+.lights-out-timing-best {
+  display: flex;
+  justify-content: space-between;
+  gap: .4rem;
+  margin-top: .43rem;
+  color: #d3b88d;
+  font-size: .67rem;
+}
+.lights-out-timing-best strong { color: #fff3d7; white-space: nowrap; }
 .lights-out-timing-slots {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

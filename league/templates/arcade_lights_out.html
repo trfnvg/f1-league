@@ -9,12 +9,12 @@
   <title>Гаснут огни · Fastlap</title>
   {% if wheel_event %}<link rel="stylesheet" href="{% static 'league/arcade.css' %}">{% endif %}
   {% if not arcade_test_mode %}<link rel="stylesheet" href="{% static 'league/arcade-results.css' %}">{% endif %}
-  <link rel="stylesheet" href="{% static 'league/lights-out.css' %}?v=15-series-timing">
+  <link rel="stylesheet" href="{% static 'league/lights-out.css' %}?v=16-repeat-series">
 </head>
 <body>
   <main class="lights-out{% if league_board %} has-league-board{% endif %}" data-lights-out data-player-id="{{ user.pk }}"
     data-sound-url="{% static 'league/audio/lights-out-lamp.wav' %}" data-state="ready"
-    {% if series %}data-series-limit="{{ series.limit }}" data-series-used="{{ series.used }}"
+    {% if series %}data-series-number="{{ series.number }}" data-series-limit="{{ series.limit }}" data-series-used="{{ series.used }}"
       data-series-completed="{{ series.completed }}" data-series-wait="{{ series.waiting_ms }}"{% endif %}
     {% if not arcade_test_mode %}data-ranked data-best-ticks="{{ best|default_if_none:''|stringformat:'s' }}"
       data-event-id="{% if ranking_event %}{{ ranking_event.pk|stringformat:'s' }}{% endif %}"
@@ -55,8 +55,8 @@
       {% if series %}
         <section class="lights-out-timing" aria-label="Время по каждой попытке, в миллисекундах">
           <div class="lights-out-timing-head">
-            <span class="lights-out-timing-title">Попытки <strong data-series-progress>{{ series.completed }} / {{ series.limit }}</strong> · мс</span>
-            <span class="lights-out-timing-average">Среднее <strong data-best>{{ best_label|default:"—" }}</strong></span>
+            <span>Серия <strong data-series-index>{{ series.number }}</strong> · <strong data-series-progress>{{ series.completed }} / {{ series.limit }}</strong></span>
+            <span>Среднее <strong data-series-average>{{ series.average_label }}</strong></span>
           </div>
           <ol class="lights-out-timing-slots">
             {% for slot in series.slots %}
@@ -69,6 +69,7 @@
               </li>
             {% endfor %}
           </ol>
+          <p class="lights-out-timing-best"><span>Время в мс</span><span>Лучшее среднее <strong data-best>{{ best_label|default:"—" }}</strong></span></p>
         </section>
       {% endif %}
       <div class="lights-out-tools">
@@ -111,7 +112,7 @@
         <span><strong data-time></strong> мс</span>
       </p>
       {% if arcade_test_mode or scoring_open %}
-        <button type="button" class="lights-out-action" data-action{% if series.waiting_ms or series and series.used == series.limit %} disabled{% endif %}>{% if series.waiting_ms %}Подожди{% elif series and series.used == series.limit %}Зачёт завершён{% else %}Старт{% endif %}</button>
+        <button type="button" class="lights-out-action" data-action{% if series.waiting_ms %} disabled{% endif %}>{% if series.waiting_ms %}Подожди{% elif series and series.used == series.limit %}Новая серия{% else %}Старт{% endif %}</button>
         <p class="lights-out-hint"><span data-hint>{% if series %}Фальстарт — 1000 мс. Нажми, когда погаснут огни{% else %}Нажми, когда погаснут все пять огней{% endif %}</span><kbd>Пробел</kbd></p>
       {% else %}<button type="button" class="lights-out-action" data-action disabled>Зачёт закрыт</button>{% endif %}
       {% if not arcade_test_mode %}
@@ -128,7 +129,7 @@
     <div class="lights-out-results arcade-page">
       <section class="lights-out-ranking arcade-results" id="lights-out-ranking" aria-labelledby="lights-out-ranking-title">
         {% include "arcade_results_heading.html" with game_label="ГАСНУТ ОГНИ" board_title=ranking_title title_id="lights-out-ranking-title" total_id="lights-out-total" %}
-        <p class="arcade-results-status">{% if average_ranking %}В рейтинг идёт среднее всех пяти попыток. Фальстарт, пропуск или выход во время попытки — 1000 мс за неё. {% endif %}{% if ranking_frozen %}Результаты зафиксированы по дедлайну.{% elif ranking_event %}До {{ ranking_event.deadline|date:"d.m · H:i" }}. Для участия в розыгрыше бонуса нужен прогноз на этап.{% else %}Лучшие результаты за всё время.{% endif %}</p>
+        <p class="arcade-results-status">{% if average_ranking %}Играй сколько угодно серий по пять попыток. В рейтинг идёт лучшее среднее за серию. Фальстарт, пропуск или выход во время попытки — 1000 мс за неё. {% endif %}{% if ranking_frozen %}Результаты зафиксированы по дедлайну.{% elif ranking_event %}До {{ ranking_event.deadline|date:"d.m · H:i" }}. Для участия в розыгрыше бонуса нужен прогноз на этап.{% else %}Лучшие результаты за всё время.{% endif %}</p>
         {% include "arcade_results_labels.html" %}
         <ol class="arcade-results-list" data-lights-ranking>
           {% for row in rows %}
@@ -139,7 +140,7 @@
       {% if wheel_event %}{% include "arcade_wheel_live_panel.html" %}{% endif %}
     </div>
   {% endif %}
-  <script src="{% static 'league/lights-out.js' %}?v=14-series-timing" defer></script>
+  <script src="{% static 'league/lights-out.js' %}?v=15-repeat-series" defer></script>
   <script src="{% static 'league/lights-out-scene.js' %}?v=5-grand-prix" defer></script>
   {% if wheel_event %}<script src="{% static 'league/arcade-wheel.js' %}" defer></script>{% endif %}
 </body>

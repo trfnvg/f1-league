@@ -109,10 +109,7 @@ class LightsOutReleaseTests(TestCase):
                 self.assertEqual(self.complete(attempt, None).json()["series"]["completed"], i)
         self.assertEqual(saved.json()["best_label"], "386,68001 мс")
         self.assertContains(self.get_game(), 'data-series-completed="5"')
-        with patch("league.lights_out.timezone.now", return_value=self.clock):
-            over_limit = self.client.post(self.start)
-            self.assertEqual(over_limit.status_code, 409)
-            self.assertEqual(over_limit.json()["series"]["used"], 5)
+        self.assertContains(self.get_game(), "Новая серия")
         self.client.force_login(self.rival)
         for score in [20_000_000, 25_000_000, 25_000_000, 25_000_000, 25_000_000]:
             fastest = self.issue()
@@ -136,6 +133,37 @@ class LightsOutReleaseTests(TestCase):
             spin, created = spin_event_wheel(self.event, self.rival)
             self.assertTrue(created)
             self.assertEqual((spin.winner_id, spin.winner_score), (self.rival.pk, 24_000_000))
+
+    def test_new_series_keep_the_best_complete_average_until_deadline(self):
+        contest = self.assign("publish")
+        self.clock = timezone.now()
+        # Series 1 is compatible with results saved before repeat play was added.
+        for score in [20_000_000, 20_000_000, None, 20_000_000, 20_000_000]:
+            saved = self.complete(self.issue(), score).json()
+        self.assertEqual(saved["series"]["number"], 1)
+        self.assertEqual(saved["best_label"], "360 мс")
+        for number, reaction, expected_best in [(2, 18_000_000, "180 мс"), (3, 21_000_000, "180 мс")]:
+            for slot in range(1, 6):
+                attempt = self.issue()
+                self.assertEqual((attempt.series_number, attempt.series_slot), (number, slot))
+                saved = self.complete(attempt, reaction).json()
+                self.assertEqual(saved["series"]["completed"], slot)
+            self.assertEqual(saved["series"]["average_label"], "180 мс" if number == 2 else "210 мс")
+            self.assertEqual(saved["best_label"], expected_best)
+        self.complete(self.issue(), 1)
+        page = self.get_game()
+        self.assertEqual(page.context["series"]["number"], 4)
+        self.assertEqual(page.context["series"]["completed"], 1)
+        self.assertEqual(page.context["series"]["average_label"], "—")
+        self.assertEqual(page.context["rows"][0]["attempts"], 16)
+        self.assertEqual(page.context["best_label"], "180 мс")
+        Prediction.objects.create(user=self.player, event=self.event)
+        with patch("league.lights_out.timezone.now", return_value=self.event.deadline):
+            frozen = freeze(contest)
+            self.assertEqual(frozen.standings[0]["score"], 18_000_000)
+            self.assertEqual(frozen.total_attempts, 16)
+            self.assertEqual(best_event_arcade_attempt(self.event, game_key="lights-out").score, 18_000_000)
+            self.assertEqual(self.client.post(self.start).status_code, 403)
 
     def test_abandoned_slot_counts_as_penalty_and_cannot_be_reissued(self):
         self.assign("publish")

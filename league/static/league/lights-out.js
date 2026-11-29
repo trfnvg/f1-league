@@ -24,10 +24,13 @@
   const ticksPerMs = 10 ** decimalPlaces; // Compare at the same resolution that the player sees.
   const penaltyTicks = 1000 * ticksPerMs;
   const seriesProgress = game.querySelector("[data-series-progress]");
+  const seriesNumber = game.querySelector("[data-series-index]");
+  const seriesAverage = game.querySelector("[data-series-average]");
   const slotCells = Array.from(game.querySelectorAll("[data-series-slot]"), cell => ({
     cell, time: cell.querySelector("[data-slot-time]"), note: cell.querySelector("[data-slot-note]"),
   }));
   let series = seriesProgress ? {
+    number: Number(game.dataset.seriesNumber), average_label: seriesAverage.textContent,
     limit: Number(game.dataset.seriesLimit), completed: Number(game.dataset.seriesCompleted),
     used: Number(game.dataset.seriesUsed), waiting_ms: Number(game.dataset.seriesWait),
     slots: slotCells.map(({cell, time}) => ({state: cell.dataset.state, label: time.textContent})),
@@ -35,7 +38,7 @@
   const unrunSlot = isNext => ({state: isNext ? "next" : "empty", label: "—"});
   let practiceTimes = [];
   let recoveryTimer = 0;
-  const seriesLocked = () => ranked && series && (series.waiting_ms > 0 || series.used >= series.limit);
+  const seriesLocked = () => ranked && series?.waiting_ms > 0;
 
   function load(key) {
     try { return localStorage.getItem(key); } catch { return null; }
@@ -184,6 +187,8 @@
   }
 
   function renderSeries() {
+    seriesNumber.textContent = series.number;
+    seriesAverage.textContent = series.average_label;
     seriesProgress.textContent = series.completed + " / " + series.limit;
     const notes = {penalty: "Штраф", active: "Старт", next: "Далее"};
     slotCells.forEach(({cell, time, note}, index) => {
@@ -207,8 +212,7 @@
       clearTimeout(recoveryTimer);
       recoveryTimer = setTimeout(() => window.location.reload(), series.waiting_ms + 250);
     } else if (series.completed >= series.limit) {
-      showPhase("complete", "Серия завершена", ranked ? "Зачёт завершён" : "Новая серия",
-        ranked ? "Твой итог — среднее всех пяти попыток" : "Нажми, чтобы проверить ещё одну серию");
+      showPhase("complete", "Серия завершена", "Новая серия", "В зачёт идёт лучшее среднее за серию");
     }
   }
 
@@ -227,7 +231,9 @@
     else if (series && !ranked) {
       practiceTimes.push(reaction ?? penaltyTicks);
       if (practiceTimes.length === series.limit) {
-        best = Math.round(practiceTimes.reduce((sum, value) => sum + value, 0) / series.limit);
+        const average = Math.round(practiceTimes.reduce((sum, value) => sum + value, 0) / series.limit);
+        series.average_label = formatReaction(average) + " мс";
+        if (best === null || average < best) best = average;
         showBest();
       }
       series.slots[practiceTimes.length - 1] = {
@@ -389,9 +395,8 @@
     }
     if (phase === "complete" && !ranked) {
       practiceTimes = [];
-      best = null;
-      showBest();
-      showSeries({ ...series, completed: 0, used: 0, slots: series.slots.map((_, index) => unrunSlot(index === 0)) });
+      showSeries({ ...series, number: series.number + 1, average_label: "—", completed: 0, used: 0,
+        slots: series.slots.map((_, index) => unrunSlot(index === 0)) });
     }
     const audioReady = prepareSound();
     result.hidden = true;
@@ -425,7 +430,7 @@
       if (data) {
         attemptId = data.attempt_id;
         holdMs = data.hold_ms;
-        if (series && data.series_slot) series.used = data.series_slot;
+        if (series && data.series) series = data.series;
       }
       if (document.hidden) {
         action.disabled = false;

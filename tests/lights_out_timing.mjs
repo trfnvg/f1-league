@@ -21,7 +21,11 @@ function setup(legacyBest = null, seriesMode = false) {
     classList: {toggle() {}},
   });
   const els = Object.fromEntries(['action','status','hint','audio','best','result','time'].map(id => [id,node()]));
-  if (seriesMode) els['series-progress'] = node();
+  if (seriesMode) {
+    els['series-progress'] = node();
+    els['series-index'] = node();
+    els['series-average'] = {...node(), textContent:'—'};
+  }
   const lamps = Array.from({length:5}, () => ({classList:{toggle(){}}}));
   const slots = seriesMode ? Array.from({length:5}, (_, index) => {
     const time = {...node(), textContent:'—'};
@@ -31,7 +35,7 @@ function setup(legacyBest = null, seriesMode = false) {
   }) : [];
   const game = {...node(), dataset: {playerId:'42',state:'ready'},
     querySelector: selector => els[selector.slice(6,-1)], querySelectorAll: selector => selector === '[data-lamp]' ? lamps : slots};
-  if (seriesMode) Object.assign(game.dataset, {seriesLimit:'5',seriesUsed:'0',seriesCompleted:'0',seriesWait:'0'});
+  if (seriesMode) Object.assign(game.dataset, {seriesNumber:'1',seriesLimit:'5',seriesUsed:'0',seriesCompleted:'0',seriesWait:'0'});
   const document = {...node(), querySelector: () => game};
   vm.runInNewContext(script, {
     document, performance:{now: () => clock,timeOrigin},
@@ -143,11 +147,22 @@ for (let turn=1; turn<=5; turn++) {
   }
 }
 assert.equal(series.phase(),'complete');
+assert.equal(series.els.action.textContent,'Новая серия');
 assert.equal(series.els.best.textContent,'360 мс');
+assert.equal(series.els['series-average'].textContent,'360 мс');
 assert.deepEqual(series.slots.map(slot => slot.time.textContent),['200','1000','200','200','200']);
 assert.equal(series.store.get(bestKey),'1'); // A practice series never overwrites a standalone record.
-series.start();
+let nextGo = series.start();
+assert.equal(series.els['series-index'].textContent,2);
 assert.equal(series.els['series-progress'].textContent,'0 / 5');
-assert.equal(series.els.best.textContent,'—');
+assert.equal(series.els['series-average'].textContent,'—');
+assert.equal(series.els.best.textContent,'360 мс');
+for (let turn=1; turn<=5; turn++) {
+  series.advance(550);
+  series.key(nextGo + 500);
+  if (turn < 5) nextGo = series.start();
+}
+assert.equal(series.els['series-average'].textContent,'500 мс');
+assert.equal(series.els.best.textContent,'360 мс');
 
-console.log('Lights Out: genuine false starts, sub-ms records, zero, ties, timeout and five-attempt average OK');
+console.log('Lights Out: false starts, sub-ms timing, timeout, repeatable series and best average OK');

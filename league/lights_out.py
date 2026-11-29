@@ -3,11 +3,12 @@ import json
 import secrets
 from dataclasses import dataclass
 from datetime import timedelta
+from itertools import groupby
 
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.db import transaction
-from django.db.models import Count, F, Window
+from django.db.models import Count, F, Subquery, Window
 from django.db.models.functions import RowNumber
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import render
@@ -95,27 +96,48 @@ def resolved_attempt(attempt, through, deadline):
     return None
 
 
+def mean_ticks(total):
+    return (total + SERIES_LIMIT // 2) // SERIES_LIMIT
+
+
+def empty_series(number=1, *, open_for_play=True):
+    return {
+        "number": number, "used": 0, "completed": 0, "limit": SERIES_LIMIT, "waiting_ms": 0,
+        "average_label": "—",
+        "slots": [{"state": "next" if i == 0 and open_for_play else "empty", "label": "—"}
+                  for i in range(SERIES_LIMIT)],
+    }
+
+
 def series_state(contest, user, now=None):
     now = now or timezone.now()
     deadline = contest.event.deadline
     through = min(now, deadline)
-    attempts = {a.series_slot: a for a in series_attempts(contest).filter(user=user, started_at__lte=through)}
-    slots, pending = [], []
-    completed = 0
+    history = series_attempts(contest).filter(user=user, started_at__lte=through)
+    latest = history.order_by("-series_number").values("series_number")[:1]
+    attempts = {a.series_slot: a for a in history.filter(series_number=Subquery(latest))}
+    last = next(iter(attempts.values()), None)
+    if last is None:
+        return empty_series(open_for_play=now < deadline)
+    slots, pending, times = [], [], []
     for number in range(1, SERIES_LIMIT + 1):
         attempt = attempts.get(number)
         if not attempt:
-            state, label = ("next" if number == len(attempts) + 1 and now < deadline and not pending else "empty"), "—"
+            state = "next" if number == len(attempts) + 1 and now < deadline and not pending else "empty"
+            label = "—"
         elif outcome := resolved_attempt(attempt, through, deadline):
             score, _ = outcome
-            state, label = ("penalty" if attempt.is_penalty or attempt.score is None else "done"), format_ticks(score)
-            completed += 1
+            penalty = attempt.is_penalty or attempt.score is None or attempt.finished_at != outcome[1]
+            state, label = ("penalty" if penalty else "done"), format_ticks(score)
+            times.append(score)
         else:
             state, label = "active", "…"
             pending.append(min(attempt.started_at + MAX_ATTEMPT_AGE, deadline))
         slots.append({"state": state, "label": label})
     return {
-        "used": len(attempts), "completed": completed, "limit": SERIES_LIMIT, "slots": slots,
+        "number": last.series_number, "used": len(attempts), "completed": len(times),
+        "limit": SERIES_LIMIT, "slots": slots,
+        "average_label": format_ticks(mean_ticks(sum(times))) + " мс" if len(times) == SERIES_LIMIT else "—",
         "waiting_ms": max(1, int((max(pending) - now).total_seconds() * 1000) + 1) if pending else 0,
     }
 
@@ -133,23 +155,26 @@ def standings(contest, *, through=None, eligible_users=None):
     attempts = series_attempts(contest).filter(started_at__lte=through, user__is_active=True, user__is_staff=False)
     if eligible_users is not None:
         attempts = attempts.filter(user_id__in=eligible_users)
-    resolved = {}
-    total = 0
-    for attempt in attempts.select_related("user").iterator():
-        total += 1
-        outcome = resolved_attempt(attempt, through, deadline)
-        if outcome is not None:
-            resolved.setdefault(attempt.user, []).append(outcome)
-    series = [
-        (sum(score for score, _ in times), max(finished for _, finished in times), user.pk, user)
-        for user, times in resolved.items() if len(times) == SERIES_LIMIT
-    ]
+    best, counts = {}, {}
+    ordered = attempts.select_related("user").order_by("user_id", "series_number", "series_slot")
+    for (user_id, _), series in groupby(ordered.iterator(), key=lambda a: (a.user_id, a.series_number)):
+        batch = list(series)
+        counts[user_id] = counts.get(user_id, 0) + len(batch)
+        if len(batch) != SERIES_LIMIT:
+            continue
+        outcomes = [resolved_attempt(a, through, deadline) for a in batch]
+        if None in outcomes:
+            continue
+        # Compare exact sums (all series have the same denominator). Ties
+        # favour the player who achieved that result first.
+        rank_key = (sum(score for score, _ in outcomes), max(finished for _, finished in outcomes), user_id)
+        if user_id not in best or rank_key < best[user_id][0]:
+            best[user_id] = rank_key, batch[0].user
     return [
         {"user_id": uid, "username": user.get_full_name().strip() or user.username,
-         "score": (ticks + SERIES_LIMIT // 2) // SERIES_LIMIT,
-         "attempts": SERIES_LIMIT, "rank": rank, "series": True}
-        for rank, (ticks, _, uid, user) in enumerate(sorted(series), 1)
-    ], total
+         "score": mean_ticks(ticks), "attempts": counts[uid], "rank": rank, "series": True}
+        for rank, ((ticks, _, uid), user) in enumerate(sorted(best.values(), key=lambda item: item[0]), 1)
+    ], sum(counts.values())
 
 
 def prize_leader(contest, through, eligible_users):
@@ -217,8 +242,7 @@ def practice(request, deadline=None, league_board=None):
         deadline = finale_deadline(year)
     return render(request, "arcade_lights_out.html", {
         "arcade_test_mode": True, "server_ms": int(now.timestamp() * 1000), "league_board": league_board,
-        "series": {"used": 0, "completed": 0, "limit": SERIES_LIMIT, "waiting_ms": 0,
-                   "slots": [{"state": "next" if i == 0 else "empty", "label": "—"} for i in range(SERIES_LIMIT)]},
+        "series": empty_series(),
         "deadline_ms": int(deadline.timestamp() * 1000) if deadline else "",
     })
 
@@ -295,22 +319,29 @@ def start(request):
     if expected_event is not None and expected_event != (str(contest.event_id) if competitive else ""):
         return JsonResponse({"error": "Зачёт изменился. Обнови страницу перед стартом."}, status=409)
     slot = None
+    number = 1
+    progress = None
     if competitive:
         contest = ArcadeCompetition.objects.select_for_update().select_related("event").get(pk=contest.pk)
         now = timezone.now()
         if not _open_contest(ArcadeSettings.objects.filter(pk=1).first(), contest, now):
             return JsonResponse({"error": "Зачёт закрыт."}, status=403)
         progress = series_state(contest, request.user, now)
-        if progress["waiting_ms"] or progress["used"] >= SERIES_LIMIT:
-            return JsonResponse({"error": "Дождись завершения предыдущей попытки." if progress["waiting_ms"]
-                                 else "Все пять попыток уже использованы.", "series": progress}, status=409)
+        if progress["waiting_ms"]:
+            return JsonResponse({"error": "Дождись завершения предыдущей попытки.", "series": progress}, status=409)
+        if progress["used"] == SERIES_LIMIT:
+            progress = empty_series(progress["number"] + 1)
+        number = progress["number"]
         slot = progress["used"] + 1
     if LightsOutAttempt.objects.filter(user=request.user, started_at__gte=now-timedelta(minutes=1)).count() >= MAX_STARTS_PER_MINUTE:
         return JsonResponse({"error": "Слишком много стартов подряд. Подожди минуту."}, status=429)
     hold = MIN_HOLD_MS + secrets.randbelow(MAX_HOLD_MS-MIN_HOLD_MS+1)
     attempt = LightsOutAttempt.objects.create(user=request.user, hold_ms=hold,
-        competition=contest if competitive else None, series_slot=slot)
-    return JsonResponse({"attempt_id": attempt.pk, "hold_ms": hold, "series_slot": slot})
+        competition=contest if competitive else None, series_number=number, series_slot=slot)
+    if progress is not None:
+        progress["used"] = slot
+        progress["slots"][slot - 1] = {"state": "active", "label": "…"}
+    return JsonResponse({"attempt_id": attempt.pk, "hold_ms": hold, "series_slot": slot, "series": progress})
 
 
 @never_cache
