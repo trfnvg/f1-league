@@ -1707,6 +1707,7 @@ class LightsOutAttempt(models.Model):
     score = models.PositiveIntegerField("Время в единицах по 0,00001 мс", null=True, blank=True)
     series_number = models.PositiveIntegerField(default=1, editable=False)
     series_slot = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
+    series_abandoned = models.BooleanField(default=False, editable=False)
     is_penalty = models.BooleanField(default=False, editable=False)
 
     class Meta:

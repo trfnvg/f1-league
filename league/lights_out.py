@@ -160,7 +160,7 @@ def standings(contest, *, through=None, eligible_users=None):
     for (user_id, _), series in groupby(ordered.iterator(), key=lambda a: (a.user_id, a.series_number)):
         batch = list(series)
         counts[user_id] = counts.get(user_id, 0) + len(batch)
-        if len(batch) != SERIES_LIMIT:
+        if len(batch) != SERIES_LIMIT or any(a.series_abandoned for a in batch):
             continue
         outcomes = [resolved_attempt(a, through, deadline) for a in batch]
         if None in outcomes:
@@ -308,6 +308,15 @@ def _open_contest(settings, contest, now):
 def start(request):
     if request.user.is_staff:
         return JsonResponse({"error": "Тестовые попытки не входят в зачёт."}, status=403)
+    restart = False
+    if request.content_type == "application/json":
+        try:
+            payload = json.loads(request.body) if len(request.body) <= 1024 else None
+            if not isinstance(payload, dict) or set(payload) - {"restart"} or type(payload.get("restart", False)) is not bool:
+                raise ValueError
+            restart = payload.get("restart", False)
+        except (ValueError, RecursionError):
+            return JsonResponse({"error": "Не удалось прочитать параметры старта."}, status=400)
     # Serialize start-rate checks for a player across tabs and devices.
     User.objects.select_for_update().only("pk").get(pk=request.user.pk)
     settings, contest = library.selected_contest()
@@ -321,20 +330,25 @@ def start(request):
     slot = None
     number = 1
     progress = None
+    abandoned_number = None
     if competitive:
         contest = ArcadeCompetition.objects.select_for_update().select_related("event").get(pk=contest.pk)
         now = timezone.now()
         if not _open_contest(ArcadeSettings.objects.filter(pk=1).first(), contest, now):
             return JsonResponse({"error": "Зачёт закрыт."}, status=403)
         progress = series_state(contest, request.user, now)
-        if progress["waiting_ms"]:
+        if progress["waiting_ms"] and not restart:
             return JsonResponse({"error": "Дождись завершения предыдущей попытки.", "series": progress}, status=409)
-        if progress["used"] == SERIES_LIMIT:
+        if restart and progress["used"] and progress["completed"] < SERIES_LIMIT:
+            abandoned_number = progress["number"]
+        if progress["used"] == SERIES_LIMIT or abandoned_number is not None:
             progress = empty_series(progress["number"] + 1)
         number = progress["number"]
         slot = progress["used"] + 1
     if LightsOutAttempt.objects.filter(user=request.user, started_at__gte=now-timedelta(minutes=1)).count() >= MAX_STARTS_PER_MINUTE:
         return JsonResponse({"error": "Слишком много стартов подряд. Подожди минуту."}, status=429)
+    if abandoned_number is not None:
+        series_attempts(contest).filter(user=request.user, series_number=abandoned_number).update(series_abandoned=True)
     hold = MIN_HOLD_MS + secrets.randbelow(MAX_HOLD_MS-MIN_HOLD_MS+1)
     attempt = LightsOutAttempt.objects.create(user=request.user, hold_ms=hold,
         competition=contest if competitive else None, series_number=number, series_slot=slot)
@@ -368,6 +382,8 @@ def finish(request):
     contest = (ArcadeCompetition.objects.select_for_update().select_related("event").get(pk=stub.competition_id)
                if stub.competition_id else None)
     attempt = LightsOutAttempt.objects.select_for_update().get(pk=stub.pk, user=request.user)
+    if attempt.series_abandoned:
+        return JsonResponse({"error": "Серия уже перезапущена."}, status=409)
     if contest and attempt.series_slot is None:
         return JsonResponse({"error": "Правила обновились. Начни серию из пяти попыток."}, status=409)
     score = PENALTY_TICKS if ticks is None and attempt.series_slot is not None else ticks

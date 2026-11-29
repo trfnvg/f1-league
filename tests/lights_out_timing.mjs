@@ -42,11 +42,12 @@ function setup(legacyBest = null, seriesMode = false) {
     localStorage:{getItem: k => store.get(k) ?? null,setItem: (k,v) => store.set(k,String(v))},
     requestAnimationFrame: fn => { frames.set(++nextFrame,fn); return nextFrame; },
     cancelAnimationFrame: id => frames.delete(id),
+    clearTimeout,
     Math: Object.assign(Object.create(Math),{random: () => 0}),
   });
 
-  const key = (timeStamp = clock) => document.handlers.keydown({
-    code:'Space', target:els.action,timeStamp,preventDefault(){},
+  const key = (timeStamp = clock, overrides = {}) => document.handlers.keydown({
+    code:'Space', target:els.action,timeStamp,preventDefault(){}, ...overrides,
   });
   const touch = (timeStamp = clock) => els.action.handlers.pointerdown({
     timeStamp,isPrimary:true,button:0,pointerType:'touch',pointerId:7,
@@ -165,4 +166,21 @@ for (let turn=1; turn<=5; turn++) {
 assert.equal(series.els['series-average'].textContent,'500 мс');
 assert.equal(series.els.best.textContent,'360 мс');
 
-console.log('Lights Out: false starts, sub-ms timing, timeout, repeatable series and best average OK');
+const restart = setup(null, true);
+const firstGo = restart.start();
+restart.advance(200);
+restart.key(firstGo + 200);
+assert.equal(restart.els['series-progress'].textContent,'1 / 5');
+restart.key(undefined, {code:'KeyR',key:'r'});
+assert.equal(restart.phase(),'countdown');
+assert.equal(restart.els['series-index'].textContent,2);
+assert.equal(restart.els['series-progress'].textContent,'0 / 5');
+assert.deepEqual(restart.slots.map(slot => slot.time.textContent),['…','—','—','—','—']);
+restart.key(undefined, {code:'KeyR',key:'к',repeat:true});
+restart.key(undefined, {code:'KeyR',key:'r',ctrlKey:true});
+assert.equal(restart.els['series-index'].textContent,2);
+restart.key(undefined, {code:'',key:'к'});
+assert.equal(restart.phase(),'countdown');
+assert.equal(restart.els['series-index'].textContent,3);
+
+console.log('Lights Out: sub-ms timing, timeouts, repeatable series, best average and R/К restarts OK');

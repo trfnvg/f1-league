@@ -393,18 +393,39 @@
       endAttempt("result", (improved && !ranked && !series ? "Новый рекорд" : "Твоя реакция") + " · " + display + " мс", reaction);
       return;
     }
-    if (phase === "complete" && !ranked) {
-      practiceTimes = [];
-      showSeries({ ...series, number: series.number + 1, average_label: "—", completed: 0, used: 0,
-        slots: series.slots.map((_, index) => unrunSlot(index === 0)) });
-    }
+    if (phase === "complete" && !ranked) resetPracticeSeries();
+    launch();
+  }
+
+  function resetPracticeSeries() {
+    practiceTimes = [];
+    showSeries({ ...series, number: series.number + 1, average_label: "—", completed: 0, used: 0,
+      slots: series.slots.map((_, index) => unrunSlot(index === 0)) });
+  }
+
+  function launch(restart = false) {
     const audioReady = prepareSound();
     result.hidden = true;
     if (ranked || audioReady) {
-      void startPreparedAttempt(audioReady);
+      void startPreparedAttempt(audioReady, restart);
       return;
     }
     beginCountdown();
+  }
+
+  function restartAttempt() {
+    if ((ranked && !game.dataset.startUrl) || (action.disabled && phase !== "waiting")) return;
+    clearTimeout(recoveryTimer);
+    cancelAnimationFrame(frame);
+    setLamps(0);
+    if (!series && attemptId !== null) {
+      void post(game.dataset.finishUrl, {attempt_id: attemptId, reaction_ticks: null}).catch(() => {});
+    }
+    attemptId = null;
+    if (!ranked && series && (practiceTimes.length || phase === "countdown" || phase === "go")) {
+      resetPracticeSeries();
+    }
+    launch(true);
   }
 
   function beginCountdown() {
@@ -421,12 +442,12 @@
     frame = requestAnimationFrame(tick);
   }
 
-  async function startPreparedAttempt(audioReady) {
+  async function startPreparedAttempt(audioReady, restart) {
     action.disabled = true;
     if (saveStatus) saveStatus.textContent = "";
     showPhase("starting", "Готовим попытку…", "Подожди", "Пять огней зажгутся по очереди");
     try {
-      const [data] = await Promise.all([ranked ? post(game.dataset.startUrl, {}) : null, audioReady]);
+      const [data] = await Promise.all([ranked ? post(game.dataset.startUrl, restart ? {restart: true} : {}) : null, audioReady]);
       if (data) {
         attemptId = data.attempt_id;
         holdMs = data.hold_ms;
@@ -474,11 +495,15 @@
     press(actionTime(event));
   });
   document.addEventListener("keydown", event => {
-    if (event.code !== "Space" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
+    const restart = event.code === "KeyR" || ["r", "к"].includes(event.key?.toLowerCase());
+    if (!restart && event.code !== "Space") return;
     const focusedControl = event.target.closest?.("a, button, summary, input, select, textarea, [contenteditable]");
     if (focusedControl && focusedControl !== action) return;
     event.preventDefault();
-    if (!event.repeat) press(actionTime(event));
+    if (event.repeat) return;
+    if (restart) restartAttempt();
+    else press(actionTime(event));
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && (phase === "countdown" || phase === "go")) {

@@ -113,7 +113,7 @@
       </p>
       {% if arcade_test_mode or scoring_open %}
         <button type="button" class="lights-out-action" data-action{% if series.waiting_ms %} disabled{% endif %}>{% if series.waiting_ms %}Подожди{% elif series and series.used == series.limit %}Новая серия{% else %}Старт{% endif %}</button>
-        <p class="lights-out-hint"><span data-hint>{% if series %}Фальстарт — 1000 мс. Нажми, когда погаснут огни{% else %}Нажми, когда погаснут все пять огней{% endif %}</span><kbd>Пробел</kbd></p>
+        <p class="lights-out-hint"><span data-hint>{% if series %}Фальстарт — 1000 мс. Нажми, когда погаснут огни{% else %}Нажми, когда погаснут все пять огней{% endif %}</span><kbd>Пробел</kbd><kbd title="Начать заново">R / К</kbd></p>
       {% else %}<button type="button" class="lights-out-action" data-action disabled>Зачёт закрыт</button>{% endif %}
       {% if not arcade_test_mode %}
         <p class="lights-out-save" role="status" data-save-status></p>
@@ -140,7 +140,7 @@
       {% if wheel_event %}{% include "arcade_wheel_live_panel.html" %}{% endif %}
     </div>
   {% endif %}
-  <script src="{% static 'league/lights-out.js' %}?v=15-repeat-series" defer></script>
+  <script src="{% static 'league/lights-out.js' %}?v=16-restart-key" defer></script>
   <script src="{% static 'league/lights-out-scene.js' %}?v=5-grand-prix" defer></script>
   {% if wheel_event %}<script src="{% static 'league/arcade-wheel.js' %}" defer></script>{% endif %}
 </body>

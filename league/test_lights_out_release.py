@@ -47,9 +47,9 @@ class LightsOutReleaseTests(TestCase):
         self.client.force_login(self.player)
         return ArcadeCompetition.objects.get(event=self.event)
 
-    def issue(self):
+    def issue(self, *, restart=False):
         with patch("league.lights_out.timezone.now", return_value=self.clock):
-            response = self.client.post(self.start)
+            response = self.client.post(self.start, data={"restart": restart}, content_type="application/json")
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertGreaterEqual(data["hold_ms"], 450)
@@ -183,6 +183,25 @@ class LightsOutReleaseTests(TestCase):
             self.assertEqual(attempt.series_slot, slot)
             saved = self.complete(attempt, 20_000_000)
         self.assertEqual(saved.json()["best_label"], "360 мс")
+
+    def test_restart_abandons_unfinished_series_even_during_fifth_attempt(self):
+        contest = self.assign("publish")
+        self.clock = timezone.now()
+        for _ in range(5):
+            self.assertEqual(self.complete(self.issue(), 40_000_000).status_code, 200)
+        for _ in range(4):
+            self.assertEqual(self.complete(self.issue(), 0).status_code, 200)
+        pending = self.issue()
+        self.assertEqual((pending.series_number, pending.series_slot), (2, 5))
+        fresh = self.issue(restart=True)
+        self.assertEqual((fresh.series_number, fresh.series_slot), (3, 1))
+        self.assertEqual(self.complete(pending, 0).status_code, 409)
+        saved = self.complete(fresh, 20_000_000).json()
+        self.assertEqual(saved["series"]["completed"], 1)
+        self.assertEqual(saved["best_label"], "400 мс")
+        self.assertEqual(contest.lights_out_attempts.filter(series_number=2, series_abandoned=True).count(), 5)
+        with patch("league.lights_out.timezone.now", return_value=self.event.deadline):
+            self.assertEqual(freeze(contest).standings[0]["score"], 40_000_000)
 
     def test_timing_panel_restores_each_slot_and_distinguishes_penalties(self):
         self.assign("publish")
