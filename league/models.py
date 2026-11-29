@@ -1706,6 +1706,7 @@ class LightsOutAttempt(models.Model):
     finished_at = models.DateTimeField(null=True, blank=True)
     score = models.PositiveIntegerField("Время в единицах по 0,00001 мс", null=True, blank=True)
     series_slot = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
+    is_penalty = models.BooleanField(default=False, editable=False)
 
     class Meta:
         indexes = [models.Index(fields=("user", "started_at"), name="lights_attempt_user_idx")]

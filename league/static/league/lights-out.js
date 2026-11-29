@@ -24,10 +24,15 @@
   const ticksPerMs = 10 ** decimalPlaces; // Compare at the same resolution that the player sees.
   const penaltyTicks = 1000 * ticksPerMs;
   const seriesProgress = game.querySelector("[data-series-progress]");
+  const slotCells = Array.from(game.querySelectorAll("[data-series-slot]"), cell => ({
+    cell, time: cell.querySelector("[data-slot-time]"), note: cell.querySelector("[data-slot-note]"),
+  }));
   let series = seriesProgress ? {
     limit: Number(game.dataset.seriesLimit), completed: Number(game.dataset.seriesCompleted),
     used: Number(game.dataset.seriesUsed), waiting_ms: Number(game.dataset.seriesWait),
+    slots: slotCells.map(({cell, time}) => ({state: cell.dataset.state, label: time.textContent})),
   } : null;
+  const unrunSlot = isNext => ({state: isNext ? "next" : "empty", label: "—"});
   let practiceTimes = [];
   let recoveryTimer = 0;
   const seriesLocked = () => ranked && series && (series.waiting_ms > 0 || series.used >= series.limit);
@@ -170,7 +175,7 @@
     game.dataset.state = value;
     status.textContent = message;
     action.textContent = label;
-    hint.textContent = instruction;
+    if (hint) hint.textContent = instruction;
   }
 
   function setLamps(count) {
@@ -178,10 +183,25 @@
     lamps.forEach((lamp, index) => lamp.classList.toggle("is-lit", index < count));
   }
 
+  function renderSeries() {
+    seriesProgress.textContent = series.completed + " / " + series.limit;
+    const notes = {penalty: "Штраф", active: "Старт", next: "Далее"};
+    slotCells.forEach(({cell, time, note}, index) => {
+      const slot = series.slots[index];
+      cell.dataset.state = slot.state;
+      if (slot.state === "active") cell.setAttribute("aria-current", "step");
+      else cell.removeAttribute("aria-current");
+      time.textContent = slot.label;
+      time.classList.toggle("is-long", slot.label.length >= 8);
+      note.textContent = notes[slot.state] ?? "";
+    });
+  }
+
   function showSeries(data = series) {
     if (!data || !seriesProgress) return;
     series = data;
-    seriesProgress.textContent = "Попытки: " + series.completed + " / " + series.limit;
+    renderSeries();
+    if (ranked && !game.dataset.startUrl) return;
     if (series.waiting_ms > 0) {
       showPhase("waiting", "Предыдущая попытка ещё не завершена", "Подожди", "После ожидания будет доступен итог попытки");
       clearTimeout(recoveryTimer);
@@ -210,6 +230,10 @@
         best = Math.round(practiceTimes.reduce((sum, value) => sum + value, 0) / series.limit);
         showBest();
       }
+      series.slots[practiceTimes.length - 1] = {
+        state: reaction === null ? "penalty" : "done", label: formatReaction(practiceTimes.at(-1)),
+      };
+      if (practiceTimes.length < series.limit) series.slots[practiceTimes.length] = unrunSlot(true);
       showSeries({ ...series, completed: practiceTimes.length, used: practiceTimes.length });
     }
   }
@@ -367,7 +391,7 @@
       practiceTimes = [];
       best = null;
       showBest();
-      showSeries({ ...series, completed: 0, used: 0 });
+      showSeries({ ...series, completed: 0, used: 0, slots: series.slots.map((_, index) => unrunSlot(index === 0)) });
     }
     const audioReady = prepareSound();
     result.hidden = true;
@@ -380,6 +404,11 @@
 
   function beginCountdown() {
     if (leagueBoard && !wideBoard.matches) leagueBoard.open = false;
+    if (series) {
+      const current = ranked ? series.used - 1 : practiceTimes.length;
+      series.slots[current] = {state: "active", label: "…"};
+      renderSeries();
+    }
     setLamps(0);
     goAt = 0;
     nextLightAt = performance.now() + 300;

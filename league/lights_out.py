@@ -97,15 +97,32 @@ def resolved_attempt(attempt, through, deadline):
 
 def series_state(contest, user, now=None):
     now = now or timezone.now()
-    attempts = list(series_attempts(contest).filter(user=user, started_at__lte=now))
     deadline = contest.event.deadline
     through = min(now, deadline)
-    done = [a for a in attempts if resolved_attempt(a, through, deadline) is not None]
-    pending = [min(a.started_at + MAX_ATTEMPT_AGE, deadline) for a in attempts if a not in done]
+    attempts = {a.series_slot: a for a in series_attempts(contest).filter(user=user, started_at__lte=through)}
+    slots, pending = [], []
+    completed = 0
+    for number in range(1, SERIES_LIMIT + 1):
+        attempt = attempts.get(number)
+        if not attempt:
+            state, label = ("next" if number == len(attempts) + 1 and now < deadline and not pending else "empty"), "—"
+        elif outcome := resolved_attempt(attempt, through, deadline):
+            score, _ = outcome
+            state, label = ("penalty" if attempt.is_penalty or attempt.score is None else "done"), format_ticks(score)
+            completed += 1
+        else:
+            state, label = "active", "…"
+            pending.append(min(attempt.started_at + MAX_ATTEMPT_AGE, deadline))
+        slots.append({"state": state, "label": label})
     return {
-        "used": len(attempts), "completed": len(done), "limit": SERIES_LIMIT,
+        "used": len(attempts), "completed": completed, "limit": SERIES_LIMIT, "slots": slots,
         "waiting_ms": max(1, int((max(pending) - now).total_seconds() * 1000) + 1) if pending else 0,
     }
+
+
+def uses_series(contest):
+    return bool(contest and contest.opened_at and (not contest.frozen_at or not contest.standings
+        or all(row.get("series") for row in contest.standings)))
 
 
 def standings(contest, *, through=None, eligible_users=None):
@@ -187,7 +204,7 @@ def board_data(request, contest):
     return {"best": mine["score"] if mine else None,
             "best_label": format_ticks(mine["score"]) + " мс" if mine else "—", "total": total,
             "league_board": league_board_for(request, contest, rows),
-            "series": series_state(contest, user) if contest and contest.opened_at and not contest.frozen_at else None,
+            "series": series_state(contest, user) if uses_series(contest) else None,
             "rows": [{**row, "score_label": format_ticks(row["score"]),
                       "is_current_user": row["user_id"] == user.pk} for row in rows[:20]]}
 
@@ -200,7 +217,8 @@ def practice(request, deadline=None, league_board=None):
         deadline = finale_deadline(year)
     return render(request, "arcade_lights_out.html", {
         "arcade_test_mode": True, "server_ms": int(now.timestamp() * 1000), "league_board": league_board,
-        "series": {"used": 0, "completed": 0, "limit": SERIES_LIMIT, "waiting_ms": 0},
+        "series": {"used": 0, "completed": 0, "limit": SERIES_LIMIT, "waiting_ms": 0,
+                   "slots": [{"state": "next" if i == 0 else "empty", "label": "—"} for i in range(SERIES_LIMIT)]},
         "deadline_ms": int(deadline.timestamp() * 1000) if deadline else "",
     })
 
@@ -238,8 +256,7 @@ def play(request):
         "ranking_title": (f"Зачёт этапа · R{shown_contest.event.round_number} · {shown_contest.event.name}"
                           if shown_contest else "Глобальный рейтинг"),
         "ranking_frozen": bool(shown_contest and shown_contest.frozen_at),
-        "average_ranking": bool(shown_contest and (not shown_contest.frozen_at or not shown_contest.standings
-            or all(row.get("series") for row in shown_contest.standings))),
+        "average_ranking": uses_series(shown_contest),
         "scoring_open": active or free_play,
         "attempt_start_url": reverse("league:lights_out_start"),
         "attempt_finish_url": reverse("league:lights_out_finish"),
@@ -342,5 +359,6 @@ def finish(request):
     if duration >= MAX_ATTEMPT_AGE or (ticks is not None and duration < timedelta(milliseconds=min_ms-25)):
         return JsonResponse({"error": "Время попытки не соответствует отсчёту."}, status=400)
     attempt.score = score
-    attempt.save(update_fields=("score",))
+    attempt.is_penalty = ticks is None
+    attempt.save(update_fields=("score", "is_penalty"))
     return JsonResponse(board_data(request, contest))

@@ -145,13 +145,36 @@ class LightsOutReleaseTests(TestCase):
             blocked = self.client.post(self.start)
         self.assertEqual(blocked.status_code, 409)
         self.assertGreater(blocked.json()["series"]["waiting_ms"], 0)
+        self.assertEqual(blocked.json()["series"]["slots"][0], {"state": "active", "label": "…"})
         self.clock += timedelta(seconds=26)
-        self.assertContains(self.get_game(), 'data-series-completed="1"')
+        page = self.get_game()
+        self.assertContains(page, 'data-series-completed="1"')
+        self.assertEqual(page.context["series"]["slots"][0], {"state": "penalty", "label": "1000"})
         for slot in range(2, 6):
             attempt = self.issue()
             self.assertEqual(attempt.series_slot, slot)
             saved = self.complete(attempt, 20_000_000)
         self.assertEqual(saved.json()["best_label"], "360 мс")
+
+    def test_timing_panel_restores_each_slot_and_distinguishes_penalties(self):
+        self.assign("publish")
+        self.clock = timezone.now()
+        self.assertContains(self.get_game(), "data-series-slot", count=5)
+        self.complete(self.issue(), 18_340_002)
+        self.complete(self.issue(), None, self.clock + timedelta(seconds=1))
+        saved = self.complete(self.issue(), 100_000_000)
+        slots = saved.json()["series"]["slots"]
+        self.assertEqual(slots, [
+            {"state": "done", "label": "183,40002"},
+            {"state": "penalty", "label": "1000"},
+            {"state": "done", "label": "1000"},
+            {"state": "next", "label": "—"},
+            {"state": "empty", "label": "—"},
+        ])
+        page = self.get_game()
+        self.assertEqual(page.context["series"]["slots"], slots)
+        self.assertContains(page, "Штраф", count=1)
+        self.assertContains(page, "183,40002")
 
     def test_deadline_counts_an_issued_slot_but_not_an_unused_one(self):
         contest = self.assign("publish")

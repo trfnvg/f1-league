@@ -17,12 +17,20 @@ function setup(legacyBest = null, seriesMode = false) {
     dataset: {}, handlers: {}, hidden: true,
     addEventListener(name, handler) { this.handlers[name] = handler; },
     setAttribute() {},
+    removeAttribute() {},
+    classList: {toggle() {}},
   });
   const els = Object.fromEntries(['action','status','hint','audio','best','result','time'].map(id => [id,node()]));
   if (seriesMode) els['series-progress'] = node();
   const lamps = Array.from({length:5}, () => ({classList:{toggle(){}}}));
+  const slots = seriesMode ? Array.from({length:5}, (_, index) => {
+    const time = {...node(), textContent:'—'};
+    const note = node();
+    return {...node(), time, note, dataset:{state:index === 0 ? 'next' : 'empty'},
+      querySelector: selector => selector === '[data-slot-time]' ? time : note};
+  }) : [];
   const game = {...node(), dataset: {playerId:'42',state:'ready'},
-    querySelector: selector => els[selector.slice(6,-1)], querySelectorAll: () => lamps};
+    querySelector: selector => els[selector.slice(6,-1)], querySelectorAll: selector => selector === '[data-lamp]' ? lamps : slots};
   if (seriesMode) Object.assign(game.dataset, {seriesLimit:'5',seriesUsed:'0',seriesCompleted:'0',seriesWait:'0'});
   const document = {...node(), querySelector: () => game};
   vm.runInNewContext(script, {
@@ -55,7 +63,7 @@ function setup(legacyBest = null, seriesMode = false) {
     return clock;
   }
   return {
-    start, key, touch, advanceFrame, els, store,
+    start, key, touch, advanceFrame, els, store, slots,
     phase: () => game.dataset.state,
     advance: ms => { clock += ms; },
   };
@@ -122,19 +130,24 @@ const series = setup('1', true);
 assert.equal(series.els.best.textContent,'—');
 for (let turn=1; turn<=5; turn++) {
   const go = series.start();
+  assert.equal(series.slots[turn-1].dataset.state,'active');
+  assert.equal(series.slots[turn-1].time.textContent,'…');
   series.advance(250);
   series.key(go + (turn === 2 ? -.01 : 200));
-  assert.equal(series.els['series-progress'].textContent,`Попытки: ${turn} / 5`);
+  assert.equal(series.els['series-progress'].textContent,`${turn} / 5`);
   if (turn === 2) {
     assert.equal(series.phase(),'false-start');
     assert.equal(series.els.time.textContent,'1000');
+    assert.equal(series.slots[turn-1].dataset.state,'penalty');
+    assert.equal(series.slots[turn-1].note.textContent,'Штраф');
   }
 }
 assert.equal(series.phase(),'complete');
 assert.equal(series.els.best.textContent,'360 мс');
+assert.deepEqual(series.slots.map(slot => slot.time.textContent),['200','1000','200','200','200']);
 assert.equal(series.store.get(bestKey),'1'); // A practice series never overwrites a standalone record.
 series.start();
-assert.equal(series.els['series-progress'].textContent,'Попытки: 0 / 5');
+assert.equal(series.els['series-progress'].textContent,'0 / 5');
 assert.equal(series.els.best.textContent,'—');
 
 console.log('Lights Out: genuine false starts, sub-ms records, zero, ties, timeout and five-attempt average OK');

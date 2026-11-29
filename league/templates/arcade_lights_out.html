@@ -9,7 +9,7 @@
   <title>Гаснут огни · Fastlap</title>
   {% if wheel_event %}<link rel="stylesheet" href="{% static 'league/arcade.css' %}">{% endif %}
   {% if not arcade_test_mode %}<link rel="stylesheet" href="{% static 'league/arcade-results.css' %}">{% endif %}
-  <link rel="stylesheet" href="{% static 'league/lights-out.css' %}?v=14-start-series">
+  <link rel="stylesheet" href="{% static 'league/lights-out.css' %}?v=15-series-timing">
 </head>
 <body>
   <main class="lights-out{% if league_board %} has-league-board{% endif %}" data-lights-out data-player-id="{{ user.pk }}"
@@ -45,18 +45,37 @@
         </feComponentTransfer>
       </filter></defs></svg>
     </div>
-    <header class="lights-out-header">
+    <header class="lights-out-header{% if series %} has-series{% endif %}">
       <div class="lights-out-heading">
         {% if arcade_test_mode %}<a class="lights-out-back" href="{% url 'league:arcade_control' %}">← К тестированию</a>
         {% else %}<a class="lights-out-back" href="{% url 'league:arcade' %}">← Аркады</a>{% endif %}
         <p><span class="lights-out-round">Финал</span> Яс-Марина · Абу-Даби</p>
         <h1>Гаснут огни</h1>
       </div>
+      {% if series %}
+        <section class="lights-out-timing" aria-label="Время по каждой попытке, в миллисекундах">
+          <div class="lights-out-timing-head">
+            <span class="lights-out-timing-title">Попытки <strong data-series-progress>{{ series.completed }} / {{ series.limit }}</strong> · мс</span>
+            <span class="lights-out-timing-average">Среднее <strong data-best>{{ best_label|default:"—" }}</strong></span>
+          </div>
+          <ol class="lights-out-timing-slots">
+            {% for slot in series.slots %}
+              <li data-series-slot data-state="{{ slot.state }}"{% if slot.state == "active" %} aria-current="step"{% endif %}>
+                <span class="lights-out-timing-slot-head">
+                  <span>{{ forloop.counter|stringformat:"02d" }}</span>
+                  <span data-slot-note>{% if slot.state == "penalty" %}Штраф{% elif slot.state == "active" %}Старт{% elif slot.state == "next" %}Далее{% endif %}</span>
+                </span>
+                <strong data-slot-time{% if slot.label|length >= 8 %} class="is-long"{% endif %}>{{ slot.label }}</strong>
+              </li>
+            {% endfor %}
+          </ol>
+        </section>
+      {% endif %}
       <div class="lights-out-tools">
         <button type="button" class="lights-out-audio" data-audio aria-label="Звук" aria-pressed="true">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="lights-out-waves" d="M16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/><path class="lights-out-muted" d="m16 9 6 6m0-6-6 6"/></svg>
         </button>
-        <div class="lights-out-best"><span>{% if series or average_ranking %}Среднее{% else %}Рекорд{% endif %}</span><strong data-best>{{ best_label|default:"—" }}</strong></div>
+        {% if not series %}<div class="lights-out-best"><span>Рекорд</span><strong data-best>{{ best_label|default:"—" }}</strong></div>{% endif %}
       </div>
     </header>
     <section class="lights-out-signal" aria-label="Стартовый светофор">
@@ -95,9 +114,6 @@
         <button type="button" class="lights-out-action" data-action{% if series.waiting_ms or series and series.used == series.limit %} disabled{% endif %}>{% if series.waiting_ms %}Подожди{% elif series and series.used == series.limit %}Зачёт завершён{% else %}Старт{% endif %}</button>
         <p class="lights-out-hint"><span data-hint>{% if series %}Фальстарт — 1000 мс. Нажми, когда погаснут огни{% else %}Нажми, когда погаснут все пять огней{% endif %}</span><kbd>Пробел</kbd></p>
       {% else %}<button type="button" class="lights-out-action" data-action disabled>Зачёт закрыт</button>{% endif %}
-      {% if series %}
-        <p class="lights-out-series" data-series-progress>Попытки: {{ series.completed }} / {{ series.limit }}</p>
-      {% endif %}
       {% if not arcade_test_mode %}
         <p class="lights-out-save" role="status" data-save-status></p>
         <a class="lights-out-ranking-link" href="{% if wheel_event %}#arcade-wheel-panel{% else %}#lights-out-ranking{% endif %}">
@@ -123,7 +139,7 @@
       {% if wheel_event %}{% include "arcade_wheel_live_panel.html" %}{% endif %}
     </div>
   {% endif %}
-  <script src="{% static 'league/lights-out.js' %}?v=13-start-series" defer></script>
+  <script src="{% static 'league/lights-out.js' %}?v=14-series-timing" defer></script>
   <script src="{% static 'league/lights-out-scene.js' %}?v=5-grand-prix" defer></script>
   {% if wheel_event %}<script src="{% static 'league/arcade-wheel.js' %}" defer></script>{% endif %}
 </body>
