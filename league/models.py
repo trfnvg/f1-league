@@ -1705,9 +1705,16 @@ class LightsOutAttempt(models.Model):
     started_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)
     score = models.PositiveIntegerField("Время в единицах по 0,00001 мс", null=True, blank=True)
+    series_slot = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
 
     class Meta:
         indexes = [models.Index(fields=("user", "started_at"), name="lights_attempt_user_idx")]
+        constraints = [
+            models.UniqueConstraint(fields=("competition", "user", "series_slot"), name="lights_unique_series_slot"),
+            models.CheckConstraint(condition=models.Q(series_slot__isnull=True) |
+                models.Q(series_slot__gte=1, series_slot__lte=5),
+                name="lights_valid_series_slot"),
+        ]
         verbose_name = "Попытка «Гаснут огни»"
         verbose_name_plural = "Попытки аркады · Гаснут огни"
 

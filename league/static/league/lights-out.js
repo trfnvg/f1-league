@@ -10,6 +10,7 @@
   const audioButton = game.querySelector("[data-audio]");
   const bestDisplay = game.querySelector("[data-best]");
   const result = game.querySelector("[data-result]");
+  const resultLabel = game.querySelector("[data-result-label]");
   const time = game.querySelector("[data-time]");
   const ranked = game.dataset.ranked !== undefined;
   const saveStatus = game.querySelector("[data-save-status]");
@@ -21,6 +22,15 @@
   const maxReactionMs = 10000;
   const decimalPlaces = 5;
   const ticksPerMs = 10 ** decimalPlaces; // Compare at the same resolution that the player sees.
+  const penaltyTicks = 1000 * ticksPerMs;
+  const seriesProgress = game.querySelector("[data-series-progress]");
+  let series = seriesProgress ? {
+    limit: Number(game.dataset.seriesLimit), completed: Number(game.dataset.seriesCompleted),
+    used: Number(game.dataset.seriesUsed), waiting_ms: Number(game.dataset.seriesWait),
+  } : null;
+  let practiceTimes = [];
+  let recoveryTimer = 0;
+  const seriesLocked = () => ranked && series && (series.waiting_ms > 0 || series.used >= series.limit);
 
   function load(key) {
     try { return localStorage.getItem(key); } catch { return null; }
@@ -33,7 +43,7 @@
   const savedBestMs = Number(load(bestKey)?.trim() || NaN);
   let best = ranked
     ? (game.dataset.bestTicks === "" ? null : Number(game.dataset.bestTicks))
-    : (savedBestMs >= 0 && savedBestMs <= maxReactionMs ? Math.round(savedBestMs * ticksPerMs) : null);
+    : (!series && savedBestMs >= 0 && savedBestMs <= maxReactionMs ? Math.round(savedBestMs * ticksPerMs) : null);
   let soundEnabled = load(soundKey) !== "off";
   let audioContext;
   let audioOutput;
@@ -168,11 +178,40 @@
     lamps.forEach((lamp, index) => lamp.classList.toggle("is-lit", index < count));
   }
 
+  function showSeries(data = series) {
+    if (!data || !seriesProgress) return;
+    series = data;
+    seriesProgress.textContent = "Попытки: " + series.completed + " / " + series.limit;
+    if (series.waiting_ms > 0) {
+      showPhase("waiting", "Предыдущая попытка ещё не завершена", "Подожди", "После ожидания будет доступен итог попытки");
+      clearTimeout(recoveryTimer);
+      recoveryTimer = setTimeout(() => window.location.reload(), series.waiting_ms + 250);
+    } else if (series.completed >= series.limit) {
+      showPhase("complete", "Серия завершена", ranked ? "Зачёт завершён" : "Новая серия",
+        ranked ? "Твой итог — среднее всех пяти попыток" : "Нажми, чтобы проверить ещё одну серию");
+    }
+  }
+
   function endAttempt(state, message, reaction = null) {
     cancelAnimationFrame(frame);
     setLamps(0);
-    showPhase(state, message, "Ещё раз", "Попытки без лимита");
+    showPhase(state, message + (series && reaction === null ? " · 1000 мс" : ""),
+      series ? "Следующая попытка" : "Ещё раз",
+      series ? "Итог — среднее из пяти попыток" : "Попытки без лимита");
+    if (resultLabel) resultLabel.textContent = reaction === null ? "Штраф" : "Реакция";
+    if (series && reaction === null) {
+      time.textContent = "1000";
+      result.hidden = false;
+    }
     if (attemptId !== null) void saveAttempt(reaction);
+    else if (series && !ranked) {
+      practiceTimes.push(reaction ?? penaltyTicks);
+      if (practiceTimes.length === series.limit) {
+        best = Math.round(practiceTimes.reduce((sum, value) => sum + value, 0) / series.limit);
+        showBest();
+      }
+      showSeries({ ...series, completed: practiceTimes.length, used: practiceTimes.length });
+    }
   }
 
   async function post(url, payload) {
@@ -186,7 +225,7 @@
         signal: controller.signal, body: JSON.stringify(payload),
       });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error || "Не удалось связаться с зачётом.");
+      if (!response.ok) throw Object.assign(new Error(body.error || "Не удалось связаться с зачётом."), {series: body.series});
       return body;
     } catch (error) {
       if (error.name === "AbortError" || error instanceof TypeError || error instanceof SyntaxError) {
@@ -255,7 +294,7 @@
   async function saveAttempt(reaction) {
     const id = attemptId;
     attemptId = null;
-    if (reaction === null) {
+    if (reaction === null && !series) {
       // No score to wait for; false starts can be retried immediately.
       void post(game.dataset.finishUrl, {attempt_id:id, reaction_ticks:null}).catch(() => {});
       return;
@@ -265,11 +304,13 @@
     try {
       const data = await post(game.dataset.finishUrl, {attempt_id:id, reaction_ticks:reaction});
       updateBoard(data);
+      showSeries(data.series);
       saveStatus.textContent = "Результат сохранён";
     } catch (error) {
-      saveStatus.textContent = error.message + " Проверь таблицу после обновления страницы.";
+      if (series) showPhase("sync", "Проверь результат попытки", "Обновить", "Прогресс хранится на сервере");
+      saveStatus.textContent = error.message;
     } finally {
-      action.disabled = false;
+      action.disabled = phase !== "sync" && Boolean(seriesLocked());
     }
   }
 
@@ -295,6 +336,10 @@
 
   function press(pressedAt) {
     if (action.disabled) return;
+    if (phase === "sync") {
+      window.location.reload();
+      return;
+    }
     if (phase === "countdown" || (phase === "go" && pressedAt < goAt)) {
       endAttempt("false-start", "Фальстарт");
       return;
@@ -307,7 +352,7 @@
       }
       const reaction = Math.round(elapsed * ticksPerMs);
       const improved = best === null || reaction < best;
-      if (improved && !ranked) {
+      if (improved && !ranked && !series) {
         best = reaction;
         save(bestKey, best / ticksPerMs); // Storage still uses milliseconds, including old whole-ms records.
         showBest();
@@ -315,8 +360,14 @@
       const display = formatReaction(reaction);
       time.textContent = display;
       result.hidden = false;
-      endAttempt("result", (improved && !ranked ? "Новый рекорд" : "Твоя реакция") + " · " + display + " мс", reaction);
+      endAttempt("result", (improved && !ranked && !series ? "Новый рекорд" : "Твоя реакция") + " · " + display + " мс", reaction);
       return;
+    }
+    if (phase === "complete" && !ranked) {
+      practiceTimes = [];
+      best = null;
+      showBest();
+      showSeries({ ...series, completed: 0, used: 0 });
     }
     const audioReady = prepareSound();
     result.hidden = true;
@@ -345,14 +396,20 @@
       if (data) {
         attemptId = data.attempt_id;
         holdMs = data.hold_ms;
+        if (series && data.series_slot) series.used = data.series_slot;
       }
-      if (document.hidden) endAttempt("expired", "Попытка прервана");
-      else beginCountdown();
+      if (document.hidden) {
+        action.disabled = false;
+        endAttempt("expired", "Попытка прервана");
+        return;
+      }
+      beginCountdown();
+      action.disabled = false;
     } catch (error) {
       showPhase("ready", "Старт не начался", "Ещё раз", "Попробуй ещё раз");
+      showSeries(error.series);
       if (saveStatus) saveStatus.textContent = error.message;
-    } finally {
-      action.disabled = false;
+      action.disabled = Boolean(seriesLocked());
     }
   }
 
@@ -403,6 +460,8 @@
 
   showBest();
   showSound();
+  showSeries();
+  if (seriesLocked()) action.disabled = true;
   if (wideBoard) {
     leagueBoard.open = wideBoard.matches;
     wideBoard.addEventListener("change", event => { leagueBoard.open = event.matches; });

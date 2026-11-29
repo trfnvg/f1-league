@@ -1,6 +1,7 @@
 """Reaction-game practice and account-bound arcade attempts."""
 import json
 import secrets
+from dataclasses import dataclass
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
@@ -30,6 +31,18 @@ MAX_HOLD_MS = 2300
 MAX_STARTS_PER_MINUTE = 40
 MAX_ATTEMPT_AGE = timedelta(seconds=25)
 LEAGUE_BOARD_LIMIT = 5
+SERIES_LIMIT = 5
+PENALTY_TICKS = 1000 * TICKS_PER_MS
+
+
+@dataclass(frozen=True)
+class SeriesLeader:
+    user: User
+    score: int
+
+    @property
+    def user_id(self):
+        return self.user.pk
 
 
 def format_ticks(ticks):
@@ -64,10 +77,74 @@ def rows_for(attempts):
     return rows, sum(counts.values())
 
 
-def standings(contest):
-    return rows_for(LightsOutAttempt.objects.filter(competition=contest,
-        started_at__gte=contest.opened_at, started_at__lt=contest.event.deadline).exclude(
-            finished_at__gt=contest.event.deadline)) if contest.opened_at else ([], 0)
+def series_attempts(contest):
+    return LightsOutAttempt.objects.filter(
+        competition=contest, series_slot__isnull=False,
+        started_at__gte=contest.opened_at, started_at__lt=contest.event.deadline,
+    )
+
+
+def resolved_attempt(attempt, through, deadline):
+    if attempt.score is not None and attempt.finished_at and attempt.finished_at <= through:
+        return attempt.score, attempt.finished_at
+    expires = min(attempt.started_at + MAX_ATTEMPT_AGE, deadline)
+    # Closing the page, losing connection or ignoring the signal must not
+    # let a player reroll an already issued slot.
+    if expires <= through:
+        return PENALTY_TICKS, expires
+    return None
+
+
+def series_state(contest, user, now=None):
+    now = now or timezone.now()
+    attempts = list(series_attempts(contest).filter(user=user, started_at__lte=now))
+    deadline = contest.event.deadline
+    through = min(now, deadline)
+    done = [a for a in attempts if resolved_attempt(a, through, deadline) is not None]
+    pending = [min(a.started_at + MAX_ATTEMPT_AGE, deadline) for a in attempts if a not in done]
+    return {
+        "used": len(attempts), "completed": len(done), "limit": SERIES_LIMIT,
+        "waiting_ms": max(1, int((max(pending) - now).total_seconds() * 1000) + 1) if pending else 0,
+    }
+
+
+def standings(contest, *, through=None, eligible_users=None):
+    if not contest.opened_at:
+        return [], 0
+    deadline = contest.event.deadline
+    through = min(through or timezone.now(), deadline)
+    attempts = series_attempts(contest).filter(started_at__lte=through, user__is_active=True, user__is_staff=False)
+    if eligible_users is not None:
+        attempts = attempts.filter(user_id__in=eligible_users)
+    resolved = {}
+    total = 0
+    for attempt in attempts.select_related("user").iterator():
+        total += 1
+        outcome = resolved_attempt(attempt, through, deadline)
+        if outcome is not None:
+            resolved.setdefault(attempt.user, []).append(outcome)
+    series = [
+        (sum(score for score, _ in times), max(finished for _, finished in times), user.pk, user)
+        for user, times in resolved.items() if len(times) == SERIES_LIMIT
+    ]
+    return [
+        {"user_id": uid, "username": user.get_full_name().strip() or user.username,
+         "score": (ticks + SERIES_LIMIT // 2) // SERIES_LIMIT,
+         "attempts": SERIES_LIMIT, "rank": rank, "series": True}
+        for rank, (ticks, _, uid, user) in enumerate(sorted(series), 1)
+    ], total
+
+
+def prize_leader(contest, through, eligible_users):
+    if contest.frozen_at and through >= contest.event.deadline:
+        # Keep already finalised events on their original rules.
+        eligible_ids = set(eligible_users.values_list("user_id", flat=True))
+        rows = [row for row in contest.standings if row["user_id"] in eligible_ids]
+    else:
+        rows, _ = standings(contest, through=through, eligible_users=eligible_users)
+    users = User.objects.filter(is_active=True, is_staff=False).in_bulk(row["user_id"] for row in rows)
+    return next((SeriesLeader(users[row["user_id"]], row["score"])
+                 for row in rows if row["user_id"] in users), None)
 
 
 def league_board_for(request, contest, rows):
@@ -104,12 +181,13 @@ def board_data(request, contest):
     if contest:
         rows, total = (contest.standings, contest.total_attempts) if contest.frozen_at else standings(contest)
     else:
-        rows, total = rows_for(LightsOutAttempt.objects.all())
+        rows, total = rows_for(LightsOutAttempt.objects.filter(series_slot__isnull=True))
     user = request.user
     mine = next((row for row in rows if row["user_id"] == user.pk), None)
     return {"best": mine["score"] if mine else None,
             "best_label": format_ticks(mine["score"]) + " мс" if mine else "—", "total": total,
             "league_board": league_board_for(request, contest, rows),
+            "series": series_state(contest, user) if contest and contest.opened_at and not contest.frozen_at else None,
             "rows": [{**row, "score_label": format_ticks(row["score"]),
                       "is_current_user": row["user_id"] == user.pk} for row in rows[:20]]}
 
@@ -122,6 +200,7 @@ def practice(request, deadline=None, league_board=None):
         deadline = finale_deadline(year)
     return render(request, "arcade_lights_out.html", {
         "arcade_test_mode": True, "server_ms": int(now.timestamp() * 1000), "league_board": league_board,
+        "series": {"used": 0, "completed": 0, "limit": SERIES_LIMIT, "waiting_ms": 0},
         "deadline_ms": int(deadline.timestamp() * 1000) if deadline else "",
     })
 
@@ -159,6 +238,8 @@ def play(request):
         "ranking_title": (f"Зачёт этапа · R{shown_contest.event.round_number} · {shown_contest.event.name}"
                           if shown_contest else "Глобальный рейтинг"),
         "ranking_frozen": bool(shown_contest and shown_contest.frozen_at),
+        "average_ranking": bool(shown_contest and (not shown_contest.frozen_at or not shown_contest.standings
+            or all(row.get("series") for row in shown_contest.standings))),
         "scoring_open": active or free_play,
         "attempt_start_url": reverse("league:lights_out_start"),
         "attempt_finish_url": reverse("league:lights_out_finish"),
@@ -168,6 +249,7 @@ def play(request):
         context.update(library.wheel_context(request, contest))
         if context["wheel_leader"]:
             context["wheel_leader_time"] = format_ticks(context["wheel_leader"].score)
+            context["wheel_leader_series"] = bool(contest.standings and contest.standings[0].get("series"))
     return render(request, "arcade_lights_out.html", context)
 
 
@@ -195,12 +277,23 @@ def start(request):
     expected_event = request.headers.get("X-Lights-Out-Event")
     if expected_event is not None and expected_event != (str(contest.event_id) if competitive else ""):
         return JsonResponse({"error": "Зачёт изменился. Обнови страницу перед стартом."}, status=409)
+    slot = None
+    if competitive:
+        contest = ArcadeCompetition.objects.select_for_update().select_related("event").get(pk=contest.pk)
+        now = timezone.now()
+        if not _open_contest(ArcadeSettings.objects.filter(pk=1).first(), contest, now):
+            return JsonResponse({"error": "Зачёт закрыт."}, status=403)
+        progress = series_state(contest, request.user, now)
+        if progress["waiting_ms"] or progress["used"] >= SERIES_LIMIT:
+            return JsonResponse({"error": "Дождись завершения предыдущей попытки." if progress["waiting_ms"]
+                                 else "Все пять попыток уже использованы.", "series": progress}, status=409)
+        slot = progress["used"] + 1
     if LightsOutAttempt.objects.filter(user=request.user, started_at__gte=now-timedelta(minutes=1)).count() >= MAX_STARTS_PER_MINUTE:
         return JsonResponse({"error": "Слишком много стартов подряд. Подожди минуту."}, status=429)
     hold = MIN_HOLD_MS + secrets.randbelow(MAX_HOLD_MS-MIN_HOLD_MS+1)
     attempt = LightsOutAttempt.objects.create(user=request.user, hold_ms=hold,
-        competition=contest if competitive else None)
-    return JsonResponse({"attempt_id": attempt.pk, "hold_ms": hold})
+        competition=contest if competitive else None, series_slot=slot)
+    return JsonResponse({"attempt_id": attempt.pk, "hold_ms": hold, "series_slot": slot})
 
 
 @never_cache
@@ -227,24 +320,27 @@ def finish(request):
     contest = (ArcadeCompetition.objects.select_for_update().select_related("event").get(pk=stub.competition_id)
                if stub.competition_id else None)
     attempt = LightsOutAttempt.objects.select_for_update().get(pk=stub.pk, user=request.user)
+    if contest and attempt.series_slot is None:
+        return JsonResponse({"error": "Правила обновились. Начни серию из пяти попыток."}, status=409)
+    score = PENALTY_TICKS if ticks is None and attempt.series_slot is not None else ticks
     if attempt.finished_at:
-        if attempt.score is not None and attempt.score == ticks:
+        if attempt.score is not None and attempt.score == score:
             return JsonResponse(board_data(request, contest))
         return JsonResponse({"error": "Попытка уже завершена."}, status=409)
     now = timezone.now()
     attempt.finished_at = now
     attempt.save(update_fields=("finished_at",))
-    if ticks is None:
+    if score is None:
         return JsonResponse({"ok": True})
     settings = ArcadeSettings.objects.filter(pk=1).first()
     if not (_open_contest(settings, contest, now) if contest else GAME in library.permanent_games(settings)):
         return JsonResponse({"error": "Зачёт уже закрыт. Результат не сохранён."}, status=409)
     duration = now - attempt.started_at
-    min_ms = FIRST_LAMP_MS + 4*LAMP_INTERVAL_MS + attempt.hold_ms + ticks/TICKS_PER_MS
+    min_ms = FIRST_LAMP_MS + 4*LAMP_INTERVAL_MS + attempt.hold_ms + (ticks or 0)/TICKS_PER_MS
     # Monotonic input timing is measured on the device. The server checks its
     # issued attempt window, not individual frames or physical key presses.
-    if duration > MAX_ATTEMPT_AGE or duration < timedelta(milliseconds=min_ms-25):
+    if duration >= MAX_ATTEMPT_AGE or (ticks is not None and duration < timedelta(milliseconds=min_ms-25)):
         return JsonResponse({"error": "Время попытки не соответствует отсчёту."}, status=400)
-    attempt.score = ticks
+    attempt.score = score
     attempt.save(update_fields=("score",))
     return JsonResponse(board_data(request, contest))

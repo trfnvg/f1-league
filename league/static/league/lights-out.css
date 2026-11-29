@@ -301,6 +301,7 @@ button { font: inherit; cursor: pointer; }
 .lights-out-result strong { font-size: clamp(1.5rem, 4.5vw, 2.5rem); margin-right: .25rem; line-height: 1; }
 .lights-out-hint { margin-top: .92rem; font-size: .72rem; color: #fff5db; text-shadow: 0 1px #151126; }
 .lights-out-hint kbd { margin-left: .55rem; border: 1px solid #fff5; border-radius: 4px; padding: .05rem .3rem; }
+.lights-out-series { margin: .55rem 0 0; font: 700 .75rem/1.4 "SFMono-Regular", Consolas, monospace; color: #ffdb9d; text-shadow: 0 1px #151126; }
 .lights-out-noscript { grid-column: 1; text-align: center; }
 .lights-out-save, .lights-out-ranking-link {
   font: 700 .74rem/1.4 "SFMono-Regular", Consolas, monospace;

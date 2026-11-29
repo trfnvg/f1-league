@@ -15,7 +15,6 @@ from .models import (
     ArcadeWheelSpin,
     DoodleAttempt,
     Event,
-    LightsOutAttempt,
     MinesweeperAttempt,
     PlayerWildcard,
     Prediction,
@@ -126,11 +125,8 @@ def best_event_arcade_attempt(
         return (TetrisAttempt.objects.filter(**eligible, score__isnull=False)
                 .select_related("user").order_by("-score", "finished_at", "user__username").first())
     if game_key == ArcadeSettings.Game.LIGHTS_OUT:
-        return (LightsOutAttempt.objects.filter(competition=contest,
-                user_id__in=eligible_users, user__is_staff=False, user__is_active=True,
-                started_at__gte=window_start, started_at__lt=event.deadline,
-                finished_at__lte=through, score__isnull=False)
-                .select_related("user").order_by("score", "finished_at", "user_id").first()) if contest else None
+        from .lights_out import prize_leader
+        return prize_leader(contest, through, eligible_users) if contest else None
     if game_key == ArcadeSettings.Game.MINESWEEPER:
         return (
             MinesweeperAttempt.objects.filter(

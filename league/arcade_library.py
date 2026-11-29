@@ -19,7 +19,7 @@ from .services import get_selected_season
 from . import arcade_rewards as rewards
 
 GAMES = {
-    "lights-out": {"title": "Гаснут огни", "subtitle": "Яс-Марина · скорость реакции", "cover": "league/images/lights-out/grand-prix-cover.webp", "description": "Пять огней. Дождись, пока они погаснут, и стартуй. В зачёте побеждает самое короткое время."},
+    "lights-out": {"title": "Гаснут огни", "subtitle": "Яс-Марина · скорость реакции", "cover": "league/images/lights-out/grand-prix-cover.webp", "description": "Дождись, пока погаснут огни. В зачёте этапа побеждает лучшее среднее из пяти стартов. Фальстарт — 1000 мс."},
     "vegas": {"title": "Vegas Pit", "subtitle": "Лас-Вегас · F1-слот", "cover": "league/images/vegas/strip-helmet-v2-web.webp", "description": "40 линий, каскады, Wild и бонусные вращения. Только вымышленные деньги; в зачёте сравнивается баланс на дедлайн."},
     "tetris": {"title": "Pit Stack", "subtitle": "F1-тетрис · World Tour", "cover": "league/images/tetris-pit-garage-v1.png", "description": "Собирай линии на трассах Гран-при. Классический темп, мгновенный сброс и гоночный саундтрек."},
     "flappy": {"title": "Pit Lane Flight", "subtitle": "Банан Леклер · Flappy Bird", "cover": "league/images/arcade-flappy-cover-v1.png", "description": "Пролетай между воротами солнечного паддока и держи ритм."},

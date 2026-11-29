@@ -7,7 +7,7 @@ const script = fs.readFileSync(new URL('../league/static/league/lights-out.js', 
 const timeOrigin = 1760000000000;
 const bestKey = 'fastlap-lights-out-best-42';
 
-function setup(legacyBest = null) {
+function setup(legacyBest = null, seriesMode = false) {
   let clock = 1000;
   let nextFrame = 0;
   const frames = new Map();
@@ -19,9 +19,11 @@ function setup(legacyBest = null) {
     setAttribute() {},
   });
   const els = Object.fromEntries(['action','status','hint','audio','best','result','time'].map(id => [id,node()]));
+  if (seriesMode) els['series-progress'] = node();
   const lamps = Array.from({length:5}, () => ({classList:{toggle(){}}}));
   const game = {...node(), dataset: {playerId:'42',state:'ready'},
     querySelector: selector => els[selector.slice(6,-1)], querySelectorAll: () => lamps};
+  if (seriesMode) Object.assign(game.dataset, {seriesLimit:'5',seriesUsed:'0',seriesCompleted:'0',seriesWait:'0'});
   const document = {...node(), querySelector: () => game};
   vm.runInNewContext(script, {
     document, performance:{now: () => clock,timeOrigin},
@@ -116,4 +118,23 @@ timeout.advanceFrame(10000);
 assert.equal(timeout.phase(),'expired');
 assert.equal(timeout.store.has(bestKey),false);
 
-console.log('Lights Out: genuine false starts, sub-ms records, zero, ties and timeout OK');
+const series = setup('1', true);
+assert.equal(series.els.best.textContent,'—');
+for (let turn=1; turn<=5; turn++) {
+  const go = series.start();
+  series.advance(250);
+  series.key(go + (turn === 2 ? -.01 : 200));
+  assert.equal(series.els['series-progress'].textContent,`Попытки: ${turn} / 5`);
+  if (turn === 2) {
+    assert.equal(series.phase(),'false-start');
+    assert.equal(series.els.time.textContent,'1000');
+  }
+}
+assert.equal(series.phase(),'complete');
+assert.equal(series.els.best.textContent,'360 мс');
+assert.equal(series.store.get(bestKey),'1'); // A practice series never overwrites a standalone record.
+series.start();
+assert.equal(series.els['series-progress'].textContent,'Попытки: 0 / 5');
+assert.equal(series.els.best.textContent,'—');
+
+console.log('Lights Out: genuine false starts, sub-ms records, zero, ties, timeout and five-attempt average OK');
