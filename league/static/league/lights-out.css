@@ -173,6 +173,7 @@ button { font: inherit; cursor: pointer; }
 .lights-out-timing-slots li[data-state="next"] strong { color: #919dab; }
 .lights-out-timing-slots li[data-state="next"] { border-top-color: #cfa673; color: #ebc692; }
 .lights-out-timing-slots li[data-state="active"] { border-color: #cfab73; background: #423525; color: #ffe7b6; }
+.lights-out-timing-slots li[data-state="pending"] { border-top-color: #cfab73; color: #ffe7b6; }
 .lights-out-timing-slots li[data-state="done"] { border-top-color: #79ad96; }
 .lights-out-timing-slots li[data-state="penalty"] { border-top-color: #e08883; background: #37252c; color: #ffc0b6; }
 .lights-out-back {

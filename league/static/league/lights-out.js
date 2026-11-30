@@ -17,6 +17,7 @@
   const leagueBoard = game.querySelector("[data-league-board]");
   const wideBoard = leagueBoard && window.matchMedia("(min-width: 1000px) and (min-height: 540px)");
   const bestKey = "fastlap-lights-out-best-" + game.dataset.playerId;
+  const pendingKey = "fastlap-lights-out-pending-" + game.dataset.playerId + "-" + (game.dataset.eventId || "free");
   const soundKey = "fastlap-lights-out-sound";
   const lampIntervalMs = 1000; // The interval between lamp cues in the supplied recording.
   const maxReactionMs = 10000;
@@ -38,6 +39,9 @@
   const unrunSlot = isNext => ({state: isNext ? "next" : "empty", label: "—"});
   let practiceTimes = [];
   let recoveryTimer = 0;
+  let retryTimer = 0;
+  let sending = false;
+  let pending = null;
   const seriesLocked = () => ranked && series?.waiting_ms > 0;
 
   function load(key) {
@@ -46,6 +50,23 @@
 
   function save(key, value) {
     try { localStorage.setItem(key, value); } catch { /* Private mode can deny storage. */ }
+  }
+
+  function readPending() {
+    try {
+      const item = JSON.parse(load(pendingKey));
+      if (Number.isSafeInteger(item?.attempt_id) && item.attempt_id > 0 &&
+          (item.reaction_ticks === null || (Number.isSafeInteger(item.reaction_ticks) &&
+           item.reaction_ticks >= 0 && item.reaction_ticks <= maxReactionMs * ticksPerMs))) return item;
+    } catch { /* Missing or invalid local snapshot. */ }
+    return null;
+  }
+
+  function forgetPending(item) {
+    if (readPending()?.attempt_id === item.attempt_id) {
+      try { localStorage.removeItem(pendingKey); } catch { /* Storage can be unavailable. */ }
+    }
+    pending = null;
   }
 
   const savedBestMs = Number(load(bestKey)?.trim() || NaN);
@@ -190,7 +211,7 @@
     seriesNumber.textContent = series.number;
     seriesAverage.textContent = series.average_label;
     seriesProgress.textContent = series.completed + " / " + series.limit;
-    const notes = {penalty: "Штраф", active: "Старт", next: "Далее"};
+    const notes = {penalty: "Штраф", active: "Старт", next: "Далее", pending: "Ждём"};
     slotCells.forEach(({cell, time, note}, index) => {
       const slot = series.slots[index];
       cell.dataset.state = slot.state;
@@ -244,7 +265,7 @@
     }
   }
 
-  async function post(url, payload) {
+  async function post(url, payload, keepalive = false) {
     const token = document.querySelector("#arcade-csrf-form input[name=csrfmiddlewaretoken]").value;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
@@ -252,14 +273,15 @@
       const response = await fetch(url, {
         method: "POST", credentials: "same-origin",
         headers: {"Content-Type": "application/json", "X-CSRFToken": token, "X-Lights-Out-Event": game.dataset.eventId},
-        signal: controller.signal, body: JSON.stringify(payload),
+        signal: controller.signal, body: JSON.stringify(payload), keepalive,
       });
-      const body = await response.json();
-      if (!response.ok) throw Object.assign(new Error(body.error || "Не удалось связаться с зачётом."), {series: body.series});
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body) throw Object.assign(new Error(body?.error || "Не удалось получить подтверждение сервера."),
+        {series: body?.series, retryable: response.ok || response.status >= 500 || [408, 429].includes(response.status)});
       return body;
     } catch (error) {
       if (error.name === "AbortError" || error instanceof TypeError || error instanceof SyntaxError) {
-        throw new Error("Не удалось получить подтверждение сервера.");
+        throw Object.assign(new Error("Не удалось получить подтверждение сервера."), {retryable: true});
       }
       throw error;
     } finally {
@@ -321,7 +343,7 @@
     leagueBoard.querySelector("[data-league-rows]").replaceChildren(fragment);
   }
 
-  async function saveAttempt(reaction) {
+  function saveAttempt(reaction) {
     const id = attemptId;
     attemptId = null;
     if (reaction === null && !series) {
@@ -329,18 +351,46 @@
       void post(game.dataset.finishUrl, {attempt_id:id, reaction_ticks:null}).catch(() => {});
       return;
     }
+    pending = {attempt_id: id, reaction_ticks: reaction, series: series?.number, slot: series?.used};
+    save(pendingKey, JSON.stringify(pending));
+    void sendPending();
+  }
+
+  async function sendPending(allowRetry = true) {
+    if (!pending || sending || !game.dataset.finishUrl) return;
+    clearTimeout(retryTimer);
+    clearTimeout(recoveryTimer);
+    sending = true;
+    const item = pending;
+    const slot = series?.number === item.series && series?.slots[item.slot - 1];
+    if (slot && ["active", "pending"].includes(slot.state)) {
+      series.slots[item.slot - 1] = {state: "pending", label: formatReaction(item.reaction_ticks ?? penaltyTicks)};
+      renderSeries();
+    }
     action.disabled = true;
-    saveStatus.textContent = "Сохраняем результат…";
+    saveStatus.textContent = "Результат записан, ждём подтверждения…";
     try {
-      const data = await post(game.dataset.finishUrl, {attempt_id:id, reaction_ticks:reaction});
+      const data = await post(game.dataset.finishUrl, {attempt_id: item.attempt_id, reaction_ticks: item.reaction_ticks}, true);
+      forgetPending(item);
       updateBoard(data);
       showSeries(data.series);
+      if (phase === "waiting" || phase === "retry-save") {
+        showPhase("ready", "Готов к старту?", "Следующая попытка", "Нажми, когда погаснут огни");
+      }
       saveStatus.textContent = "Результат сохранён";
     } catch (error) {
-      if (series) showPhase("sync", "Проверь результат попытки", "Обновить", "Прогресс хранится на сервере");
-      saveStatus.textContent = error.message;
+      if (error.retryable) {
+        showPhase("retry-save", "Результат ждёт отправки", "Повторить отправку", "Время реакции уже измерено");
+        saveStatus.textContent = "Сервер ещё не подтвердил результат.";
+        if (allowRetry) retryTimer = setTimeout(() => void sendPending(false), 700);
+      } else {
+        forgetPending(item);
+        showPhase("sync", "Результат не подтверждён", "Обновить", "Сверь прогресс с сервером");
+        saveStatus.textContent = error.message;
+      }
     } finally {
-      action.disabled = phase !== "sync" && Boolean(seriesLocked());
+      sending = false;
+      action.disabled = !["sync", "retry-save"].includes(phase) && Boolean(seriesLocked());
     }
   }
 
@@ -366,6 +416,10 @@
 
   function press(pressedAt) {
     if (action.disabled) return;
+    if (phase === "retry-save") {
+      void sendPending();
+      return;
+    }
     if (phase === "sync") {
       window.location.reload();
       return;
@@ -414,7 +468,7 @@
   }
 
   function restartAttempt() {
-    if ((ranked && !game.dataset.startUrl) || (action.disabled && phase !== "waiting")) return;
+    if (pending || (ranked && !game.dataset.startUrl) || (action.disabled && phase !== "waiting")) return;
     clearTimeout(recoveryTimer);
     cancelAnimationFrame(frame);
     setLamps(0);
@@ -521,6 +575,11 @@
   showSound();
   showSeries();
   if (seriesLocked()) action.disabled = true;
+  if (ranked && game.dataset.finishUrl) {
+    pending = readPending();
+    void sendPending();
+    window.addEventListener("online", () => void sendPending());
+  }
   if (wideBoard) {
     leagueBoard.open = wideBoard.matches;
     wideBoard.addEventListener("change", event => { leagueBoard.open = event.matches; });

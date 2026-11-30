@@ -9,7 +9,7 @@
   <title>Гаснут огни · Fastlap</title>
   {% if wheel_event %}<link rel="stylesheet" href="{% static 'league/arcade.css' %}">{% endif %}
   {% if not arcade_test_mode %}<link rel="stylesheet" href="{% static 'league/arcade-results.css' %}">{% endif %}
-  <link rel="stylesheet" href="{% static 'league/lights-out.css' %}?v=16-repeat-series">
+  <link rel="stylesheet" href="{% static 'league/lights-out.css' %}?v=17-local-result">
 </head>
 <body>
   <main class="lights-out{% if league_board %} has-league-board{% endif %}" data-lights-out data-player-id="{{ user.pk }}"
@@ -140,7 +140,7 @@
       {% if wheel_event %}{% include "arcade_wheel_live_panel.html" %}{% endif %}
     </div>
   {% endif %}
-  <script src="{% static 'league/lights-out.js' %}?v=16-restart-key" defer></script>
+  <script src="{% static 'league/lights-out.js' %}?v=17-local-result" defer></script>
   <script src="{% static 'league/lights-out-scene.js' %}?v=5-grand-prix" defer></script>
   {% if wheel_event %}<script src="{% static 'league/arcade-wheel.js' %}" defer></script>{% endif %}
 </body>
