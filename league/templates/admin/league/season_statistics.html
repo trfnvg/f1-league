@@ -8,6 +8,7 @@
   <p style="display:flex;flex-wrap:wrap;gap:12px">
     <a class="button" href="?format=txt{% if report.include_finale %}&amp;finale=1{% endif %}">Скачать TXT</a>
     <a class="button" href="?format=json{% if report.include_finale %}&amp;finale=1{% endif %}">Скачать JSON</a>
+    <a class="button" href="{% url 'admin:league_season_crazy' %}">Все Crazy Predictions</a>
   </p>
   <form method="get" style="margin: 1rem 0">
     <label><input type="checkbox" name="finale" value="1"{% if report.include_finale %} checked{% endif %}> Включать Абу-Даби, когда он рассчитан</label>

@@ -444,11 +444,17 @@ class EventAdmin(admin.ModelAdmin):
 
     def get_urls(self):
         return [path("season-statistics/", self.admin_site.admin_view(self.season_statistics_view),
-                     name="league_season_statistics")] + super().get_urls()
+                     name="league_season_statistics"),
+                path("season-crazy-predictions/", self.admin_site.admin_view(self.season_crazy_view),
+                     name="league_season_crazy")] + super().get_urls()
 
     def season_statistics_view(self, request):
         from .season_statistics_admin import stats_view
         return stats_view(request, self.admin_site)
+
+    def season_crazy_view(self, request):
+        from .season_statistics_admin import crazy_view
+        return crazy_view(request, self.admin_site)
 
     readonly_fields = ("circuit_preview",)
     list_display = (

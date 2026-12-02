@@ -2,6 +2,7 @@
 {% block object-tools-items %}
   {% if request.user.is_superuser %}
     <li><a href="{% url 'admin:league_season_statistics' %}">Статистика сезона 2026</a></li>
+    <li><a href="{% url 'admin:league_season_crazy' %}">Crazy Predictions 2026</a></li>
   {% endif %}
   {{ block.super }}
 {% endblock %}

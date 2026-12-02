@@ -81,14 +81,19 @@ def answer_rows(score, prediction, result, event, card, legacy_day=None):
             yield "wildcard", card.selected_answer, card.is_correct, base["Личная карта этапа"], card.question.points
 
 
-def collect(include_finale=False):
-    now = timezone.now()
+def main_season():
     seasons = LeagueSeason.objects.filter(season__year=YEAR, league__archived_at__isnull=True).select_related(
         "league", "season", "start_event")
     season = seasons.filter(league__legacy_key="original-friends").first()
     if not season:
         matches = list(seasons.filter(league__name__istartswith="Fastlap Main")[:2])
         season = matches[0] if len(matches) == 1 else None
+    return season
+
+
+def collect(include_finale=False):
+    now = timezone.now()
+    season = main_season()
     if not season:
         return build_report([], {}, set(), include_finale, "", ["Не найден однозначный сезон Fastlap Main 2026."])
     data = standings(season)

@@ -1,10 +1,16 @@
 """Staff-only season report and UTF-8 exports."""
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
+from django.db.models import F
 from django.http import Http404, HttpResponse, JsonResponse
 from django.template.response import TemplateResponse
+from django.utils import timezone
 from django.views.decorators.http import require_GET
 
-from .season_statistics import collect
+from .identity import display_name
+from .league_standings import standings
+from .models import Event, Prediction
+from .season_statistics import YEAR, collect, main_season, test_account
 
 
 KEYS = dict(player="Игрок", event="Этап", round="Раунд", count="Количество", correct="Точные",
@@ -85,3 +91,61 @@ def stats_view(request, admin_site):
         response = HttpResponse(text, content_type="text/plain; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{filename}.{format_}"'
     return response
+
+
+CRAZY_STATUSES = {
+    "credited": "Засчитан",
+    "uncredited": "Без очков за Crazy",
+    "pending": "Этап ещё не рассчитан",
+    "no_score": "Нет строки в зачёте Fastlap Main",
+}
+
+
+@require_GET
+def crazy_view(request, admin_site):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    filters = {k: request.GET.get(k, "").strip()[:250] for k in ("q", "round", "player", "status")}
+    query = Prediction.objects.filter(event__season_year=YEAR, created_at__lt=F("event__deadline")).exclude(
+        crazy_prediction="").select_related("user", "event").order_by("event__round_number", "pk")
+    season = main_season()
+    scores = standings(season)["scores_map"] if season else {}
+    now = timezone.now()
+    rows, rounds, players = [], {}, {}
+    for prediction in query:
+        text = prediction.crazy_prediction.strip()
+        if not text or test_account(prediction.user):
+            continue
+        event, user_id = prediction.event, str(prediction.user_id)
+        name = display_name(prediction.user)
+        round_id = str(event.round_number)
+        rounds.setdefault(round_id, event.name)
+        players.setdefault(user_id, name)
+        score = scores.get((prediction.user_id, event.pk))
+        if event.status != Event.Status.SCORED or (event.race_datetime and event.race_datetime > now):
+            status, points = "pending", None
+        elif score is None:
+            status, points = "no_score", None
+        else:
+            points = getattr(score, "crazy_points", score.breakdown.get("Crazy Prediction", 0))
+            status = "credited" if points > 0 else "uncredited"
+        if ((filters["round"] and filters["round"] != round_id)
+                or (filters["player"] and filters["player"] != user_id)
+                or (filters["status"] and filters["status"] != status)
+                or (filters["q"] and filters["q"].casefold() not in f"{name} {event.name} {text}".casefold())):
+            continue
+        rows.append(dict(player=name, event=event.name, round=round_id, text=text,
+                         status=CRAZY_STATUSES[status], points=points))
+    if request.GET.get("format") == "txt":
+        blocks = [f"FASTLAP · Crazy Predictions {YEAR} · {len(rows)}"]
+        for row in rows:
+            points = f" ({row['points']} очк.)" if row["points"] is not None else ""
+            blocks.append(f"R{row['round']} · {row['event']} — {row['player']}\n{row['status']}{points}\n{row['text']}")
+        return HttpResponse("\n\n".join(blocks) + "\n", content_type="text/plain; charset=utf-8",
+                            headers={"Content-Disposition": f'attachment; filename="fastlap_crazy_predictions_{YEAR}.txt"'})
+    page = Paginator(rows, 35).get_page(request.GET.get("page"))
+    return TemplateResponse(request, "admin/league/season_crazy.html", {
+        **admin_site.each_context(request), "title": f"Crazy Predictions · {YEAR}", "page": page,
+        "filters": filters, "rounds": rounds.items(), "players": sorted(players.items(), key=lambda it: it[1].casefold()),
+        "statuses": CRAZY_STATUSES.items(),
+    })

@@ -1,0 +1,49 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Админка</a> › <a href="{% url 'admin:league_event_changelist' %}">Этапы</a> › Crazy Predictions</div>
+{% endblock %}
+{% block content %}
+<div style="max-width: 90rem">
+  <p>Все непустые прогнозы игроков за 2026 год, сохранённые до дедлайна. Засчитанные и незасчитанные видны вместе; статус и очки относятся к Fastlap Main.</p>
+  <form method="get" style="display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:1.2rem 0">
+    <label>Поиск<br><input type="search" name="q" value="{{ filters.q }}" placeholder="Текст, игрок или этап"></label>
+    <label>Этап<br><select name="round">
+      <option value="">Все этапы</option>
+      {% for key, name in rounds %}<option value="{{ key }}"{% if filters.round == key %} selected{% endif %}>R{{ key }} · {{ name }}</option>{% endfor %}
+    </select></label>
+    <label>Игрок<br><select name="player">
+      <option value="">Все игроки</option>
+      {% for key, name in players %}<option value="{{ key }}"{% if filters.player == key %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select></label>
+    <label>Статус<br><select name="status">
+      <option value="">Любой статус</option>
+      {% for key, label in statuses %}<option value="{{ key }}"{% if filters.status == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <button type="submit">Показать</button>
+    <a href="{% url 'admin:league_season_crazy' %}">Сбросить</a>
+  </form>
+  <p><strong>Найдено: {{ page.paginator.count }}</strong> · <a href="{% querystring format='txt' page=None %}">Скачать выборку в TXT</a></p>
+  <div class="module" style="overflow-x:auto">
+    <table style="width:100%">
+      <thead><tr><th scope="col">Этап</th><th scope="col">Игрок</th><th scope="col" style="min-width:16rem">Прогноз</th><th scope="col">Зачёт</th></tr></thead>
+      <tbody>
+        {% for row in page %}
+          <tr>
+            <th scope="row">R{{ row.round }} · {{ row.event }}</th>
+            <td>{{ row.player }}</td>
+            <td style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55">{{ row.text }}</td>
+            <td>{{ row.status }}{% if row.points != None %} · {{ row.points }} очк.{% endif %}</td>
+          </tr>
+        {% empty %}<tr><td colspan="4">Подходящих прогнозов нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page.paginator.num_pages > 1 %}
+    <nav class="paginator" aria-label="Страницы">
+      {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">Назад</a>{% endif %}
+      Страница {{ page.number }} из {{ page.paginator.num_pages }}
+      {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">Далее</a>{% endif %}
+    </nav>
+  {% endif %}
+</div>
+{% endblock %}
