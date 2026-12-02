@@ -1,0 +1,18 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Админка</a> › <a href="{% url 'admin:league_event_changelist' %}">Этапы</a> › Статистика сезона</div>
+{% endblock %}
+{% block content %}
+<div style="max-width: 90rem">
+  <p>{{ report.league|default:"Fastlap Main" }} · {% if report.include_finale %}все рассчитанные этапы{% else %}до Абу-Даби{% endif %} · {{ report.rounds|length }} этапов в отчёте</p>
+  <p style="display:flex;flex-wrap:wrap;gap:12px">
+    <a class="button" href="?format=txt{% if report.include_finale %}&amp;finale=1{% endif %}">Скачать TXT</a>
+    <a class="button" href="?format=json{% if report.include_finale %}&amp;finale=1{% endif %}">Скачать JSON</a>
+  </p>
+  <form method="get" style="margin: 1rem 0">
+    <label><input type="checkbox" name="finale" value="1"{% if report.include_finale %} checked{% endif %}> Включать Абу-Даби, когда он рассчитан</label>
+    <button type="submit">Применить</button>
+  </form>
+  <pre style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;border:1px solid var(--hairline-color);padding:1.2rem;background:var(--darkened-bg)">{{ text }}</pre>
+</div>
+{% endblock %}

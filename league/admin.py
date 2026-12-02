@@ -440,6 +440,16 @@ class RaceCalendarRoundAdmin(admin.ModelAdmin):
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
     form = EventAdminForm
+    change_list_template = "admin/league/event_changelist.html"
+
+    def get_urls(self):
+        return [path("season-statistics/", self.admin_site.admin_view(self.season_statistics_view),
+                     name="league_season_statistics")] + super().get_urls()
+
+    def season_statistics_view(self, request):
+        from .season_statistics_admin import stats_view
+        return stats_view(request, self.admin_site)
+
     readonly_fields = ("circuit_preview",)
     list_display = (
         "season_year",
