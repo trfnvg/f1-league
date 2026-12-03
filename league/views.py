@@ -1572,7 +1572,7 @@ def event_detail(request, event_id: int):
                 else "Crazy Prediction · заблокирован" if crazy_blocked
                 else "Crazy Prediction"
             ),
-            predicted=prediction.crazy_prediction or "—",
+            predicted=(prediction.crazy_prediction or "—") if crazy_vote_finished else "Скрыто до завершения голосования",
             actual=(
                 "Снят анонимным голосованием и заблокирован колесом"
                 if crazy_vetoed and crazy_blocked
@@ -2030,7 +2030,8 @@ def player_profile(request, user_id: int):
                 "prediction": prediction_map.get(event.id) if can_view_prediction else None,
                 "prediction_hidden": bool(prediction_map.get(event.id)) and not can_view_prediction,
                 "crazy_prediction_hidden": bool(
-                    prediction_map.get(event.id) and crazy_vote_is_open(event, now)
+                    prediction_map.get(event.id) and not crazy_vote_is_finished(event, now)
+                    and (not can_edit_avatar or now >= event.deadline)
                 ),
                 "score": score_map.get(event.id),
             }

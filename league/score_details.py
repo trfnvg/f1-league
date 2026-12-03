@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from .crazy_jury import crazy_vote_is_finished
 from .models import (DRIVER_CHOICES, Event, LeagueCrazyDecision, LeagueDayDecision,
     LeagueEventScore, PlayerWildcard, Prediction, Result, Score)
 from .identity import display_name
@@ -172,6 +173,7 @@ def detail(request, event_id, user_id, league_id=None, recap=False):
     return render(request, "score_detail.html", dict(event=event, player=player, score=score,
         league=league, league_season=season, score_rows=rows, extras=extras, notes=notes,
         vegas_activity=vegas_activity,
-        prediction=prediction, wildcard=wildcard, show_crazy=not season or season.ruleset == "paddock",
+        prediction=prediction, wildcard=wildcard,
+        show_crazy=crazy_vote_is_finished(event) and (not season or season.ruleset == "paddock"),
         base_points=sum(row["points"] for row in rows), extra_points=sum(item["points"] for item in extras),
         hit_count=sum(row["points"] > 0 for row in rows)))

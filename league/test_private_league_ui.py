@@ -489,7 +489,7 @@ class PrivateLeagueUITests(TestCase):
             self.assertEqual(self.client.post(url, self.values).status_code, 302)
         self.assertFalse(Prediction.objects.exists())
 
-    def test_predictions_and_crazy_are_not_exposed_to_other_players_before_deadline(self):
+    def test_crazy_authors_stay_hidden_until_the_jury_closes(self):
         self.enter()
         Prediction.objects.create(user=self.player, event=self.event, **self.values)
         url = self.url("friend_league_event", event_id=self.event.pk)
@@ -498,8 +498,33 @@ class PrivateLeagueUITests(TestCase):
         self.assertEqual(response.context["rows"], [])
         self.clock.return_value = self.event.deadline
         response = self.client.get(url)
+        self.assertNotContains(response, "Private crazy text")
+        self.assertNotContains(response, "Засчитать +5")
+        self.assertContains(response, "появятся после завершения анонимного голосования")
+        # Also cover Fastlap Main's older event URL with its management flag.
+        self.a.is_legacy = True
+        self.a.save(update_fields=["is_legacy"])
+        self.assertNotContains(self.client.get(url, {"manage": "1"}), "Private crazy text")
+        self.clock.return_value = self.event.deadline + timedelta(hours=12)
+        response = self.client.get(url, {"manage": "1"})
         self.assertContains(response, "Private crazy text")
         self.assertNotContains(response, "<script>alert(1)</script>")
+
+    def test_score_detail_and_profile_do_not_reveal_crazy_if_results_are_published_early(self):
+        Prediction.objects.create(user=self.player, event=self.event, **self.values)
+        Score.objects.create(user=self.player, event=self.event, points=5, breakdown={"Crazy Prediction": 5})
+        Event.objects.filter(pk=self.event.pk).update(status=Event.Status.SCORED)
+        urls = [
+            reverse("league:score_detail", args=[self.event.pk, self.player.pk]),
+            reverse("league:player_profile", args=[self.player.pk]) + "?season=2027",
+            reverse("league:event_detail", args=[self.event.pk]),
+        ]
+        self.clock.return_value = self.event.deadline + timedelta(hours=11, minutes=59)
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertNotContains(self.client.get(url), "Private crazy text")
+        self.clock.return_value = self.event.deadline + timedelta(hours=12)
+        self.assertContains(self.client.get(urls[0]), "Private crazy text")
 
     def test_publication_automatically_projects_private_standings_and_judge_is_scoped(self):
         entry = self.enter();other_entry = self.enter(self.b)

@@ -13,6 +13,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from .competition_scoring import recalculate_league_event
+from .crazy_jury import crazy_vote_is_finished
 from .forms import PredictionForm
 from .league_forms import CreateLeagueForm, LeagueDayForm, LeagueProfileForm
 from .league_management import decide_crazy, decide_day, delete_league, require_owner, update_profile
@@ -242,6 +243,7 @@ def event_detail(request, league_id, event_id):
     own_entry = season.entries.filter(membership__user=request.user, membership__league=league,
         first_event__round_number__lte=event.round_number).first()
     now = timezone.now()
+    reveal_crazy = crazy_vote_is_finished(event, now)
     editable = bool(own_entry and event.voting_state() == "open" and now < event.deadline and not season.is_legacy)
     prediction = Prediction.objects.filter(user=request.user, event=event).first() if own_entry else None
     form = PredictionForm(instance=prediction, event=event)
@@ -273,7 +275,9 @@ def event_detail(request, league_id, event_id):
         for entry in season.entries.filter(first_event__round_number__lte=event.round_number).select_related("membership__user"):
             p = predictions.get(entry.membership.user_id)
             score = local_scores.get((entry.membership.user_id, event.pk))
-            rows.append({"entry": entry, "prediction": p, "score": score, "decision": decisions.get(entry.pk)})
+            rows.append({"entry": entry, "prediction": p, "score": score,
+                         "crazy_text": p.crazy_prediction if reveal_crazy and p else "",
+                         "decision": decisions.get(entry.pk) if reveal_crazy else None})
     day = LeagueDayDecision.objects.filter(league_season=season, event=event).first()
     day_form = LeagueDayForm(initial={"use_official": day is None, "drivers": day.drivers if day else []})
     from .vegas_topup import management_claims, reward_display
@@ -284,6 +288,7 @@ def event_detail(request, league_id, event_id):
         vegas_topups=topups, vegas_topup_reward=reward_display(),
         vegas_activity=vegas_activity,
         prediction=prediction, form=form, editable=editable, rows=rows, closed=now >= event.deadline, day_form=day_form,
+        reveal_crazy=reveal_crazy,
         **_rights(request.user, league)))
 
 
