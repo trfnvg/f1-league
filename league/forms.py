@@ -3,6 +3,7 @@ from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 
 from .duels import active_duels_for, duel_candidates, opponent_unavailability
+from .driver_profiles import driver_choices_for_season
 from .models import Prediction, SeasonPrediction, UserProfile
 
 
@@ -58,6 +59,7 @@ class PredictionForm(forms.ModelForm):
                     self.initial[name] = None
         for name in ("safety_car_count", "dnf_count"):
             self.fields[name].widget.attrs.update(placeholder="Укажите число", inputmode="numeric")
+        driver_choices = driver_choices_for_season(event.season_year if event else None)
         for field_name in (
             "p1",
             "p2",
@@ -69,6 +71,7 @@ class PredictionForm(forms.ModelForm):
             "driver_of_day",
         ):
             if field_name in self.fields:
+                self.fields[field_name].choices = driver_choices
                 _set_empty_select_option(self.fields[field_name], "Выберите пилота")
 
         if event and not event.has_sprint:
@@ -90,6 +93,8 @@ class PredictionForm(forms.ModelForm):
 
 
 class SeasonPredictionForm(forms.ModelForm):
+    driver_fields = ("hungary_driver_championship_leader", "world_drivers_champion",
+                     "last_race_winner", "season_pole_sitter")
     class Meta:
         model = SeasonPrediction
         fields = [
@@ -120,7 +125,11 @@ class SeasonPredictionForm(forms.ModelForm):
         }
 
     def __init__(self, *args, **kwargs):
+        season_year = kwargs.pop("season_year", None)
         super().__init__(*args, **kwargs)
+        choices = driver_choices_for_season(season_year or self.instance.season_year)
+        for field in self.driver_fields:
+            self.fields[field].choices = choices
         for field_name in (
             "hungary_driver_championship_leader",
             "hungary_constructor_championship_leader",

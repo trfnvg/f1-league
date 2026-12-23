@@ -6,6 +6,7 @@ from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
 from django.utils import timezone
 
+from .driver_profiles import driver_choices_for_season
 from .models import DRIVER_CHOICES, Event, League, LeagueSeason
 
 
@@ -65,3 +66,7 @@ class LeagueDayForm(forms.Form):
     use_official = forms.BooleanField(label="Использовать официальный результат", required=False, initial=True)
     drivers = forms.MultipleChoiceField(label="Гонщик дня в этой лиге", choices=DRIVER_CHOICES,
         required=False, widget=forms.CheckboxSelectMultiple)
+
+    def __init__(self, *args, season_year=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["drivers"].choices = driver_choices_for_season(season_year)

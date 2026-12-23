@@ -132,11 +132,12 @@ def detail(request, league_id):
         row['prediction_status'] = presence['statuses'].get(row['user'].pk, 'ineligible')
     prediction_open = bool(next_event and next_event.voting_state() == "open" and now < next_event.deadline)
     prediction_soon = bool(next_event and next_event.voting_state() == "soon")
-    choices = LeagueSeason.objects.filter(league__memberships__user=request.user,
-        league__memberships__is_active=True, league__archived_at__isnull=True).select_related("league", "season").order_by("-season__year", "league__name")
+    choices = list(LeagueSeason.objects.filter(league__memberships__user=request.user,
+        league__memberships__is_active=True, league__archived_at__isnull=True).select_related("league", "season").order_by("-season__year", "league__name"))
     token = current_invite(actor=request.user, league=league)
     invite_link = request.build_absolute_uri(reverse("league:friend_league_join", args=[token])) if token else None
     context = dict(league=league, league_season=season, season=season.season, league_choices=choices,
+        season_options=[choice for choice in choices if choice.league_id == league.pk],
         invite_link=invite_link, prediction_presence=presence,
         invites_enabled=not season.is_legacy or league.legacy_key == "original-friends",
         page=page, next_event=next_event, prediction_open=prediction_open, prediction_soon=prediction_soon,
@@ -244,7 +245,9 @@ def event_detail(request, league_id, event_id):
         first_event__round_number__lte=event.round_number).first()
     now = timezone.now()
     reveal_crazy = crazy_vote_is_finished(event, now)
-    editable = bool(own_entry and event.voting_state() == "open" and now < event.deadline and not season.is_legacy)
+    state = event.voting_state()
+    editable = bool(own_entry and state == "open" and now < event.deadline
+                    and not season.is_legacy and not season.season.is_archived)
     prediction = Prediction.objects.filter(user=request.user, event=event).first() if own_entry else None
     form = PredictionForm(instance=prediction, event=event)
     if season.ruleset == "classic":
@@ -279,17 +282,22 @@ def event_detail(request, league_id, event_id):
                          "crazy_text": p.crazy_prediction if reveal_crazy and p else "",
                          "decision": decisions.get(entry.pk) if reveal_crazy else None})
     day = LeagueDayDecision.objects.filter(league_season=season, event=event).first()
-    day_form = LeagueDayForm(initial={"use_official": day is None, "drivers": day.drivers if day else []})
+    day_form = LeagueDayForm(season_year=event.season_year,
+        initial={"use_official": day is None, "drivers": day.drivers if day else []})
     from .vegas_topup import management_claims, reward_display
     from .vegas_effects import event_activity
     topups = management_claims(season, event, now, request.GET.get("topups_page")) if league.owner_id == request.user.pk else []
     vegas_activity = event_activity(event, season=season) if event.status == Event.Status.SCORED else []
+    rights = _rights(request.user, league)
+    if season.season.is_archived:
+        rights["can_manage"] = False
     return render(request, "leagues/event.html", dict(league=league, league_season=season, event=event,
         vegas_topups=topups, vegas_topup_reward=reward_display(),
         vegas_activity=vegas_activity,
         prediction=prediction, form=form, editable=editable, rows=rows, closed=now >= event.deadline, day_form=day_form,
+        opens_soon=state == "soon",
         reveal_crazy=reveal_crazy,
-        **_rights(request.user, league)))
+        **rights))
 
 
 @login_required
@@ -364,7 +372,7 @@ def day_decision(request, league_id, event_id):
     league = _league(request, league_id)
     event = get_object_or_404(Event, pk=event_id)
     season = get_object_or_404(league.seasons, season__year=event.season_year)
-    form = LeagueDayForm(request.POST)
+    form = LeagueDayForm(request.POST, season_year=event.season_year)
     try:
         if not form.is_valid():
             raise ValidationError("Проверьте выбор гонщика дня.")

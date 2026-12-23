@@ -11,7 +11,7 @@ from django.views.decorators.http import require_GET
 from .calendar_assets import calendar_photos
 from .calendar_globe import globe_rounds
 from .circuits import resolve_circuit
-from .models import Event, EventPhoto, RaceCalendarRound
+from .models import Event, EventPhoto, RaceCalendarRound, Season
 
 
 MONTHS = ("", "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
@@ -76,7 +76,8 @@ def calendar_rows(year, now):
 @require_GET
 def calendar(request):
     years = list(RaceCalendarRound.objects.order_by("-season_year").values_list("season_year", flat=True).distinct())
-    default_year = timezone.localdate().year
+    default_year = Season.objects.filter(is_active=True, is_archived=False).values_list("year", flat=True).first()
+    default_year = default_year or timezone.localdate().year
     default_year = default_year if default_year in years else (years[0] if years else default_year)
     try:
         year = int(request.GET.get("season", default_year))

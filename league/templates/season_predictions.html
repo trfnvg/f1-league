@@ -14,7 +14,9 @@
     </div>
     <div class="season-header-status">
       <small>Статус формы</small>
-      {% if is_locked %}
+      {% if opens_soon %}
+        <span class="status-pill status-locked">Старт {{ season.predictions_open_at|date:"j E" }}</span>
+      {% elif is_locked %}
         <span class="status-pill status-locked"><i aria-hidden="true"></i> Прием закрыт</span>
       {% else %}
         <span class="status-pill status-open"><i aria-hidden="true"></i> Прием открыт</span>
@@ -60,6 +62,8 @@
         <a href="{% url 'league:register' %}?next={{ request.path|urlencode }}">зарегистрироваться</a>,
         чтобы отправить сезонные предикты.
       </div>
+    {% elif opens_soon %}
+      <p class="voting-status mb-0">Приём прогнозов начнётся {{ season.predictions_open_at|date:"j E в H:i" }} МСК.</p>
     {% elif is_locked %}
       <div class="voting-status mb-0">
         Прием сезонных предиктов закрыт {{ deadline|date:"d.m.Y H:i" }} (МСК).

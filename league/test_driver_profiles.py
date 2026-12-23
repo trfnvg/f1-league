@@ -2,8 +2,8 @@ from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from .driver_profiles import picker_profiles
-from .models import DRIVER_CHOICES, DriverProfile
+from .driver_profiles import driver_choices_for_season, picker_profiles
+from .models import DriverProfile
 
 
 @override_settings(STORAGES={
@@ -13,7 +13,7 @@ from .models import DRIVER_CHOICES, DriverProfile
 class DriverProfilesTests(TestCase):
     def test_season_roster_covers_all_prediction_choices(self):
         profiles = picker_profiles(2026)
-        self.assertEqual({driver["key"] for driver in profiles}, {key for key, _ in DRIVER_CHOICES})
+        self.assertEqual({driver["key"] for driver in profiles}, {key for key, _ in driver_choices_for_season(2026)})
         self.assertEqual(len({driver["number"] for driver in profiles}), 22)
         self.assertTrue(all('/2026/' in driver['photo'] for driver in profiles))
         self.assertTrue(all('g_face,w_440,h_440' in driver['photo'] for driver in profiles))

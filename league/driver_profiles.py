@@ -1,7 +1,9 @@
+from itertools import groupby
+
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
-from .models import DriverProfile
+from .models import DRIVER_CHOICES, DriverProfile
 
 
 # Team accents tuned for legibility on the charcoal prediction controls.
@@ -20,6 +22,14 @@ TEAM_COLORS = {
 }
 
 
+def driver_choices_for_season(year):
+    legacy = [(key, label) for key, label in DRIVER_CHOICES if key != "camara"]
+    if not year or year <= 2026:
+        return legacy
+    drivers = DriverProfile.objects.filter(season_year=year).order_by("team", "surname")
+    return [(driver.key, f"{driver.surname} ({driver.team})") for driver in drivers] or legacy
+
+
 def picker_profiles(year):
     return [{"key": driver.key, "name": driver.name, "surname": driver.surname,
              "team": driver.team, "number": driver.number, "photo": driver.photo_url,
@@ -34,7 +44,14 @@ def directory(request):
         year = int(request.GET.get("season", years[0] if years else 2026))
     except (ValueError, TypeError):
         year = years[0] if years else 2026
-    return render(request, "drivers/directory.html", {"drivers": DriverProfile.objects.filter(season_year=year), "driver_year": year, "driver_years": years})
+    drivers = DriverProfile.objects.filter(season_year=year).order_by("team", "surname")
+    teams = [{"name": team, "drivers": list(members),
+              "color": TEAM_COLORS.get(team.casefold(), "#b5c0ce")}
+             for team, members in groupby(drivers, key=lambda driver: driver.team)]
+    return render(request, "drivers/directory.html", {
+        "teams": teams, "driver_year": year, "driver_years": years,
+        "driver_count": sum(len(team["drivers"]) for team in teams),
+    })
 
 
 def detail(request, year, key):

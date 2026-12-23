@@ -228,5 +228,45 @@
     "source_url": "https://commons.wikimedia.org/wiki/File:2015_Abu_Dhabi_Grand_Prix_-_Race_start_(22882439484).jpg",
     "download_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/2015_Abu_Dhabi_Grand_Prix_-_Race_start_%2822882439484%29.jpg/1280px-2015_Abu_Dhabi_Grand_Prix_-_Race_start_%2822882439484%29.jpg",
     "sha256": "02cb8dab2f0d0b01bc5df616b04e7f4c96bd9fd3c13b997b9cd371747ae39d59"
+  },
+  "bahrain": {
+    "path": "league/images/calendar/bahrain.jpg",
+    "alt": "Трасса в Сахире перед Гран-при Бахрейна",
+    "author": "FactFindersEnigma",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Bahrain_International_Circuit_before_the_F1_race_-_2024.jpg",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/f/fd/Bahrain_International_Circuit_before_the_F1_race_-_2024.jpg",
+    "sha256": "819e7cec64d31ac9ec8a15308edae9137f7363b1b2da692e7a817340c50537b6"
+  },
+  "jeddah": {
+    "path": "league/images/calendar/jeddah.jpg",
+    "alt": "Вид сверху на трассу Джидда Корниш",
+    "author": "GéoFr11",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Jeddah_Corniche_Circuit_viewed_from_above.png",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/d/dc/Jeddah_Corniche_Circuit_viewed_from_above.png",
+    "sha256": "8ce65e6ffa8e7cf186fc69004ac44f241561ae5b181d9c9def7505c1d850c969"
+  },
+  "portimao": {
+    "path": "league/images/calendar/portimao.jpg",
+    "alt": "Трасса Алгарве в Портимане",
+    "author": "Pascal Richier",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Algarve_International_Circuit_(Unsplash).jpg",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/2/2e/Algarve_International_Circuit_%28Unsplash%29.jpg",
+    "sha256": "d1a72e558098a934582876b352ee6a4d1be6581deed51f3fdb3ae90c873381e6"
+  },
+  "istanbul": {
+    "path": "league/images/calendar/istanbul.jpg",
+    "alt": "Автодром Истанбул-парк с воздуха",
+    "author": "Adbar",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Istanbul_Park_aerial.jpg",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/9/90/Istanbul_Park_aerial.jpg",
+    "sha256": "e79ea22b37a76cc18aab1ba92208e034f6e7c1660d7d36abca3d7b209abd0d23"
   }
 }

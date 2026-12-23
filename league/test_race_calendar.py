@@ -132,7 +132,7 @@ class RaceCalendarTests(TestCase):
     def test_images_are_local_and_have_valid_attribution(self):
         photos = calendar_photos()
         circuits = set(RaceCalendarRound.objects.values_list("circuit", flat=True))
-        self.assertEqual(set(photos), circuits)
+        self.assertLessEqual(circuits, set(photos))
         root = Path(__file__).parent / "static"
         for circuit, photo in photos.items():
             with self.subTest(circuit=circuit):
@@ -140,7 +140,7 @@ class RaceCalendarTests(TestCase):
                 self.assertEqual(hashlib.sha256(image).hexdigest(), photo["sha256"])
                 self.assertTrue(image.startswith(b"\xff\xd8"))
                 self.assertTrue(photo["author"])
-                self.assertTrue(photo["license"].startswith("CC BY") or photo["license"] in ("CC0", "Public domain"))
+                self.assertTrue(photo["license"].startswith(("CC BY", "CC0")) or photo["license"] == "Public domain")
                 self.assertTrue(photo["license_url"].startswith(("https://creativecommons.org/", "http://creativecommons.org/")))
                 self.assertTrue(photo["source_url"].startswith("https://commons.wikimedia.org/wiki/File:"))
         self.assertContains(self.get_page(), "Фотографии и источники")

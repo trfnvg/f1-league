@@ -20,11 +20,13 @@
     </div>
     <div class="card-body event-stage-copy">
       <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-        <span class="stage-round">Гран-при · R{{ event.round_number|stringformat:'02d' }}</span>
+        <a class="stage-round" href="{% url 'league:calendar' %}?season={{ event.season_year }}">{{ event.season_year }} · R{{ event.round_number|stringformat:'02d' }}</a>
         {% if state == "open" and prediction %}
           <span class="event-status-badge is-saved">Прогноз сохранён</span>
         {% elif state == "open" %}
           <span class="event-status-badge is-open">Доступно для прогноза</span>
+        {% elif state == "soon" %}
+          <span class="event-status-badge is-locked">Приём с {{ event.predictions_open_at|date:"j E · H:i" }} МСК</span>
         {% elif state == "closed" %}
           <span class="event-status-badge is-locked">{% if prediction %}Прогноз зафиксирован{% else %}Приём прогнозов закрыт{% endif %}</span>
         {% else %}
@@ -48,9 +50,11 @@
 <nav class="stage-sections" aria-label="Разделы этапа"><a href="#stage-prediction">Прогноз</a><a href="#personal-wildcard">Карта{% if wildcard_assignment.selected_option %}<span class="stage-tab-dot" aria-label="Ответ сохранён"></span>{% endif %}</a><a href="#event-duel">Дуэль{% if own_duel.status == 'pending' %}<span class="stage-tab-dot" aria-label="Ожидает ответа"></span>{% endif %}</a><a href="#stage-results">Итоги</a></nav>
 <div id="stage-prediction" class="card prediction-workbench{% if state == 'open' and user.is_authenticated %} is-builder{% endif %} mb-4">
   <div class="card-body">
-    <div class="stage-section-heading"><div><h2>{% if state == 'open' %}Собери свой прогноз.{% else %}Твой прогноз{% endif %}</h2><p>{% if state == "open" %}Сначала выбери подиум. Остальные вопросы — ниже. До дедлайна ответы можно менять.{% else %}Ответы зафиксированы. Изменить их уже нельзя.{% endif %}</p></div></div>
+    <div class="stage-section-heading"><div><h2>{% if state == 'open' %}Собери свой прогноз.{% else %}Твой прогноз{% endif %}</h2><p>{% if state == "open" %}Сначала выбери подиум. Остальные вопросы — ниже. До дедлайна ответы можно менять.{% elif state == "soon" %}Расписание этапа уже доступно.{% else %}Ответы зафиксированы. Изменить их уже нельзя.{% endif %}</p></div></div>
 
-    {% if not user.is_authenticated %}
+    {% if state == "soon" %}
+      <p class="voting-status mb-0">Приём прогнозов начнётся {{ event.predictions_open_at|date:"j E в H:i" }} МСК.</p>
+    {% elif not user.is_authenticated %}
       <div class="voting-status voting-status-{{ state }} mb-0">
         Нужно
         <a href="{% url 'login' %}?next={{ request.path|urlencode }}">войти</a>

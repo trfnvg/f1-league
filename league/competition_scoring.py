@@ -17,7 +17,7 @@ from .leagues import membership_for, require_crazy_judge, require_moderator
 from .models import (
     DRIVER_CHOICES, ArcadeWheelSpin, CompetitionScoreAudit, Event, GlobalEventScore,
     League, LeagueCrazyDecision, LeagueDayDecision, LeagueEventScore, LeaguePodiumBonus,
-    LeagueScoreAdjustment, LeagueSeason, LeagueSeasonEntry, Prediction, Result,
+    LeagueScoreAdjustment, LeagueSeason, LeagueSeasonEntry, Prediction, Result, Season,
 )
 from .prediction_rules import PREDICTION_FIELDS, RESULT_FIELDS, RULES_VERSION, calculate_base_points
 
@@ -40,6 +40,8 @@ def _require_platform_operator(actor):
 def _scope(league_season, event, *, actor, lock=False, moderator=False):
     event = (Event.objects.select_for_update() if lock else Event.objects).get(pk=event.pk)
     league_season = LeagueSeason.objects.select_related("league", "season", "start_event").get(pk=league_season.pk)
+    if lock and league_season.season.is_archived:
+        raise ValidationError("Очки архивного сезона зафиксированы.")
     if lock:
         league_season.league = League.objects.select_for_update().get(pk=league_season.league_id)
     if moderator:
@@ -247,6 +249,8 @@ def preview_global_event(*, actor, event):
 def recalculate_global_event(*, actor, event):
     _require_platform_operator(actor)
     event = Event.objects.select_for_update().get(pk=event.pk)
+    if Season.archived(event.season_year):
+        raise ValidationError("Очки архивного сезона зафиксированы.")
     return _persist(GlobalEventScore, GlobalEventScore.objects.filter(event=event),
                     _global_rows(event, _published_result(event)), actor=actor, event=event)
 

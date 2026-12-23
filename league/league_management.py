@@ -56,6 +56,8 @@ def moderation_scope(actor, season, event):
     season = LeagueSeason.objects.select_related("season", "start_event").get(pk=season.pk)
     season.league = League.objects.select_for_update().get(pk=season.league_id)
     require_moderator(actor, season.league)
+    if season.season.is_archived:
+        raise ValidationError("Очки архивного сезона зафиксированы.")
     if season.rules_version != RULES_VERSION:
         raise ValidationError("Неизвестная версия правил лиги.")
     if event.season_year != season.season.year or event.round_number < season.start_event.round_number:

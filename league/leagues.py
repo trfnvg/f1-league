@@ -54,6 +54,8 @@ def require_crazy_judge(user, league_season):
 
 
 def _next_event(league_season, now):
+    if league_season.season.is_archived:
+        raise ValidationError("Набор участников в архивный сезон закрыт.")
     event = Event.objects.filter(
         season_year=league_season.season.year,
         round_number__gte=league_season.start_event.round_number,

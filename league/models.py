@@ -60,6 +60,7 @@ DRIVER_CHOICES = [
     ("stroll", "Стролл (Aston Martin)"),
     ("alonso", "Алонсо (Aston Martin)"),
     ("ocon", "Окон (Haas)"),
+    ("camara", "Камара (Haas)"),
     ("bearman", "Берман (Haas)"),
     ("hulkenberg", "Хюлкенберг (Audi)"),
     ("bortoleto", "Бортолето (Audi)"),
@@ -175,6 +176,8 @@ class Season(models.Model):
     year = models.PositiveSmallIntegerField("Год", unique=True)
     title = models.CharField("Название", max_length=120, blank=True)
     is_active = models.BooleanField("Активный сезон", default=False)
+    is_archived = models.BooleanField("Сезон в архиве", default=False)
+    predictions_open_at = models.DateTimeField("Начало сезонных прогнозов", null=True, blank=True)
     predictions_deadline = models.DateTimeField("Дедлайн сезонных предиктов", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -189,12 +192,19 @@ class Season(models.Model):
             Season.objects.exclude(pk=self.pk).filter(is_active=True).update(is_active=False)
 
     @classmethod
+    def archived(cls, year):
+        return cls.objects.filter(year=year, is_archived=True).exists()
+
+    @classmethod
     def get_active(cls):
-        season = cls.objects.filter(is_active=True).first()
+        season = cls.objects.filter(is_active=True, is_archived=False).first()
         if season:
             return season
-        season = cls.objects.order_by("-year").first()
+        season = cls.objects.filter(is_archived=False).order_by("-year").first()
         if season is None:
+            archived = cls.objects.order_by("-year").first()
+            if archived:
+                return archived
             year = timezone.localdate().year
             season = cls.objects.create(
                 year=year,
@@ -220,6 +230,7 @@ class Event(models.Model):
                   "Для старых карточек трасса определяется по названию.",
     )
     round_number = models.PositiveIntegerField("Раунд")
+    predictions_open_at = models.DateTimeField("Начало приёма прогнозов", null=True, blank=True)
     deadline = models.DateTimeField("Дедлайн предиктов")
     qualifying_datetime = models.DateTimeField("Время окончания квалификации", null=True, blank=True)
     race_datetime = models.DateTimeField("Дата/время гонки", null=True, blank=True)
@@ -262,7 +273,7 @@ class Event(models.Model):
     def voting_state(self):
         """
         A published event card accepts predictions until its deadline.
-        returns: 'open' | 'closed' | 'scored'
+        returns: 'soon' | 'open' | 'closed' | 'scored'
         """
         if self.status == self.Status.SCORED:
             return "scored"
@@ -273,6 +284,8 @@ class Event(models.Model):
 
         if self.deadline is None:
             return "closed"
+        if self.predictions_open_at and now < self.predictions_open_at and now < self.deadline:
+            return "soon"
         if now < self.deadline:
             return "open"
         return "closed"

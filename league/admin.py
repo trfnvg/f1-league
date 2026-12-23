@@ -487,6 +487,7 @@ class EventAdmin(admin.ModelAdmin):
                     "round_number",
                     "has_sprint",
                     "status",
+                    "predictions_open_at",
                     "deadline",
                     "qualifying_datetime",
                     "race_datetime",
@@ -577,7 +578,7 @@ class EventAdmin(admin.ModelAdmin):
 
 @admin.register(Season)
 class SeasonAdmin(admin.ModelAdmin):
-    list_display = ("year", "title", "is_active", "predictions_deadline")
+    list_display = ("year", "title", "is_active", "is_archived", "predictions_open_at", "predictions_deadline")
     ordering = ("-year",)
     actions = ("make_active",)
 
@@ -586,6 +587,9 @@ class SeasonAdmin(admin.ModelAdmin):
             self.message_user(request, "Выбери ровно один сезон.", level="error")
             return
         season = queryset.get()
+        if season.is_archived:
+            self.message_user(request, "Архивный сезон доступен для просмотра.", level="error")
+            return
         season.is_active = True
         season.save(update_fields=("is_active",))
         self.message_user(request, f"Активный сезон: {season}.")
@@ -824,9 +828,14 @@ class ScoreRevisionAdmin(admin.ModelAdmin):
     def restore_selected_revision(self, request, queryset):
         restored = []
         for revision in queryset.select_related("event"):
-            new_revision = restore_score_revision(revision, request.user)
+            try:
+                new_revision = restore_score_revision(revision, request.user)
+            except ValueError as exc:
+                self.message_user(request, f"{revision.event}: {exc}", level="error")
+                continue
             restored.append(f"{revision.event} → v{new_revision.revision}")
-        self.message_user(request, "Восстановлено: " + ", ".join(restored))
+        if restored:
+            self.message_user(request, "Восстановлено: " + ", ".join(restored))
 
     restore_selected_revision.short_description = "Восстановить выбранную версию"
 

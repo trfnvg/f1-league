@@ -51,6 +51,7 @@ from .models import (
     PlayerWildcard,
     Prediction,
     Score,
+    Season,
     SeasonPrediction,
     SeasonResult,
     SeasonScore,
@@ -983,7 +984,8 @@ def _wildcard_payload(assignment):
 def home(request):
     now = timezone.now()
     season = get_selected_season(request)
-    _award_legacy_flappy_trophy(season.year, now=now)
+    if not season.is_archived:
+        _award_legacy_flappy_trophy(season.year, now=now)
     events = list(Event.objects.filter(season_year=season.year).order_by("-round_number"))
     request._navigation_events = events
 
@@ -1102,6 +1104,7 @@ def home(request):
             "events": events,
             "result_images": result_images,
             "season": season,
+            "season_options": Season.objects.order_by("-year"),
             "personal_dashboard": personal_dashboard,
             "featured_event": featured_event,
             "featured_prediction": featured_prediction,
@@ -1263,7 +1266,8 @@ def season_predictions(request):
         tzinfo=ZoneInfo("Europe/Moscow"),
     )
     now = timezone.now()
-    is_locked = now > deadline
+    opens_soon = bool(season.predictions_open_at and now < season.predictions_open_at)
+    is_locked = season.is_archived or now >= deadline
 
     category_groups = [
         {
@@ -1301,20 +1305,20 @@ def season_predictions(request):
         prediction = SeasonPrediction.objects.filter(user=request.user, season_year=season_year).first()
 
         if request.method == "POST":
-            if is_locked:
-                messages.error(request, "Дедлайн сезонных предиктов уже прошел.")
-                return redirect("league:season_predictions")
+            if is_locked or opens_soon:
+                messages.error(request, "Приём сезонных прогнозов закрыт." if is_locked else "Приём сезонных прогнозов ещё не начался.")
+                return redirect(f"{reverse('league:season_predictions')}?season={season_year}")
 
-            form = SeasonPredictionForm(request.POST, instance=prediction)
+            form = SeasonPredictionForm(request.POST, instance=prediction, season_year=season_year)
             if form.is_valid():
                 prediction_obj = form.save(commit=False)
                 prediction_obj.user = request.user
                 prediction_obj.season_year = season_year
                 prediction_obj.save()
                 messages.success(request, "Сезонные предикты сохранены.")
-                return redirect("league:season_predictions")
+                return redirect(f"{reverse('league:season_predictions')}?season={season_year}" if "season" in request.GET else reverse("league:season_predictions"))
         else:
-            form = SeasonPredictionForm(instance=prediction)
+            form = SeasonPredictionForm(instance=prediction, season_year=season_year)
     else:
         if request.method == "POST":
             messages.error(request, "Нужно войти в аккаунт для отправки сезонных предиктов.")
@@ -1327,6 +1331,7 @@ def season_predictions(request):
             "season_year": season_year,
             "season": season,
             "deadline": deadline,
+            "opens_soon": opens_soon,
             "is_locked": is_locked,
             "form": form,
             "prediction": prediction,
@@ -1406,6 +1411,8 @@ def event_detail(request, event_id: int):
         if is_locked:
             if state == "scored":
                 messages.error(request, "Очки уже посчитаны, прогнозы зафиксированы.")
+            elif state == "soon":
+                messages.error(request, "Приём прогнозов ещё не начался.")
             else:
                 messages.error(request, "Дедлайн прошел, прогнозы закрыты.")
             return redirect("league:event_detail", event_id=event.id)
@@ -2161,6 +2168,7 @@ def leaderboard(request, force_global=False):
             "latest_event": data["latest_event"],
             "round_winners": [row for row in data["rows"] if row["is_round_winner"]],
             "season": season,
+            "season_options": Season.objects.order_by("-year"),
         },
     )
 

@@ -166,3 +166,17 @@ body.apex-night-theme.editorial-theme .race-calendar .rc-footnote { margin:32px 
   .rc-card-body { padding:16px; }
 }
 @media(prefers-reduced-motion:reduce) { .race-calendar * { transition:none!important; scroll-behavior:auto!important; } }
+
+.rc-season-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem 1.25rem;
+  padding: 0 0 1rem;
+}
+.rc-season-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  color: #ddd4ff;
+  font-weight: 650;
+}

@@ -5,6 +5,8 @@
 {% block extra_head %}<link rel="stylesheet" href="{% static 'league/standings.css' %}?v=6-presence">{% endblock %}
 
 {% block content %}
+{% url 'league:global_leaderboard' as season_switch_url %}
+{% include 'season_switch.html' %}
 {% include 'leagues/standings.html' %}
 {% endblock %}
 {% block extra_scripts %}<script src="{% static 'league/standings.js' %}?v=3" defer></script>{% endblock %}

@@ -14,6 +14,7 @@ from .models import (
     Prediction,
     Score,
     ScoreRevision,
+    Season,
     SeasonPrediction,
     SeasonResult,
     SeasonScore,
@@ -252,6 +253,8 @@ def _apply_duel_outcomes(event, outcomes):
 
 
 def calculate_event_scores(event):
+    if Season.archived(event.season_year):
+        raise ValueError("Очки архивного сезона зафиксированы.")
     if not hasattr(event, "result"):
         return 0
     if unresolved_wildcard_questions(event).exists():
@@ -290,6 +293,8 @@ def preview_event_scores(event):
 
 @transaction.atomic
 def publish_event_scores(event, user=None):
+    if Season.archived(event.season_year):
+        raise ValueError("Очки архивного сезона зафиксированы.")
     if not hasattr(event, "result"):
         raise ValueError("Сначала внеси фактический результат этапа.")
     if unresolved_wildcard_questions(event).exists():
@@ -356,6 +361,8 @@ def publish_event_scores(event, user=None):
 @transaction.atomic
 def restore_score_revision(revision, user=None):
     event = revision.event
+    if Season.archived(event.season_year):
+        raise ValueError("Очки архивного сезона зафиксированы.")
     Score.objects.filter(event=event).delete()
     Score.objects.bulk_create(
         [
@@ -418,6 +425,8 @@ def restore_score_revision(revision, user=None):
 
 
 def calculate_season_scores(season_year):
+    if Season.archived(season_year):
+        return 0
     result = SeasonResult.objects.filter(season_year=season_year).first()
     if not result:
         return 0

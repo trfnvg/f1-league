@@ -10,7 +10,11 @@
     {% if calendar_years|length > 1 %}<form method="get" class="rc-season"><label for="calendar-season">Сезон</label><div class="rc-select"><select id="calendar-season" name="season">{% for year in calendar_years %}<option value="{{ year }}"{% if year == calendar_year %} selected{% endif %}>{{ year }}</option>{% endfor %}</select><button type="submit" aria-label="Открыть выбранный сезон">{% include 'ui_arrow.html' %}</button></div></form>{% else %}<span class="rc-season-badge">СЕЗОН <b>{{ calendar_year }}</b></span>{% endif %}
   </header>
 
-  {% include 'calendar_globe.html' %}
+  <div class="rc-season-links">
+  <a href="{% url 'league:drivers' %}?season={{ calendar_year }}">Гонщики и команды {{ calendar_year }} {% include 'ui_arrow.html' %}</a>
+  {% if calendar_year == 2027 %}<a href="https://www.formula1.com/en/racing/2027/pre-season-testing" target="_blank" rel="noopener noreferrer">Тесты в Бахрейне · 24–27 февраля {% include 'ui_arrow.html' %}</a>{% endif %}
+</div>
+{% include 'calendar_globe.html' %}
 
   {% if calendar_next %}{% with race=calendar_next %}
   <section class="rc-feature" aria-labelledby="next-grand-prix">
