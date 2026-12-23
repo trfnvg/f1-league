@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load i18n %}
 
 {% block title %}Сезонные предикты {{ season.year }} — F1 Predictions{% endblock %}
 
@@ -15,7 +16,7 @@
     <div class="season-header-status">
       <small>Статус формы</small>
       {% if opens_soon %}
-        <span class="status-pill status-locked">Старт {{ season.predictions_open_at|date:"j E" }}</span>
+        <span class="status-pill status-locked">Старт {% language 'ru' %}{{ season.predictions_open_at|date:"j E" }}{% endlanguage %}</span>
       {% elif is_locked %}
         <span class="status-pill status-locked"><i aria-hidden="true"></i> Прием закрыт</span>
       {% else %}
@@ -63,7 +64,7 @@
         чтобы отправить сезонные предикты.
       </div>
     {% elif opens_soon %}
-      <p class="voting-status mb-0">Приём прогнозов начнётся {{ season.predictions_open_at|date:"j E в H:i" }} МСК.</p>
+      <p class="voting-status mb-0">Приём прогнозов начнётся {% language 'ru' %}{{ season.predictions_open_at|date:"j E в H:i" }}{% endlanguage %}&nbsp;МСК.</p>
     {% elif is_locked %}
       <div class="voting-status mb-0">
         Прием сезонных предиктов закрыт {{ deadline|date:"d.m.Y H:i" }} (МСК).

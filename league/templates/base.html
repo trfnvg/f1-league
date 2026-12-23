@@ -997,10 +997,12 @@
   <link rel="stylesheet" href="{% static 'league/nightshift-components.css' %}?v=9-red-live">
   <link rel="stylesheet" href="{% static 'league/prediction-experience.css' %}">
   <link rel="stylesheet" href="{% static 'league/race-feedback.css' %}?v=3">
+  {% if winter_theme %}<link rel="stylesheet" href="{% static 'league/winter-snow.css' %}">{% endif %}
 </head>
 
 <body class="summer-theme editorial-theme apex-night-theme d-flex flex-column min-vh-100">
 <a class="skip-link" href="#main-content">Перейти к содержимому</a>
+{% if winter_theme %}<div class="winter-snow" aria-hidden="true"><span></span></div>{% endif %}
 
 <aside class="nightshift-sidebar" aria-label="Основная навигация">
   <a class="nightshift-brand" href="{% url 'league:home' %}" aria-label="Fastlap — обзор">

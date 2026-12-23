@@ -1,4 +1,6 @@
+from datetime import datetime, timezone
 from pathlib import Path
+from unittest.mock import patch
 from xml.etree import ElementTree
 
 from django.test import TestCase, override_settings
@@ -25,7 +27,8 @@ class BrowserIconTests(TestCase):
             self.assertContains(response, 'href="/static/league/fastlap-tab-v4.ico"')
             self.assertNotContains(response, 'type="image/svg+xml"')
 
-    def test_public_pages_share_outlined_wordmark_without_the_old_square(self):
+    @patch('league.context_processors.timezone.now', return_value=datetime(2026, 11, 23, tzinfo=timezone.utc))
+    def test_public_pages_share_outlined_wordmark_without_the_old_square(self, _now):
         for path in ('/', '/calendar/', '/accounts/login/'):
             with self.subTest(path=path):
                 response = self.client.get(path)
@@ -36,6 +39,24 @@ class BrowserIconTests(TestCase):
                 self.assertContains(response, 'class="fl-compactmark"', count=1)
                 self.assertNotContains(response, 'class="fl-brandmark"')
                 self.assertNotContains(response, 'fl-logo-orbit')
+
+    def test_winter_brand_and_snow_follow_moscow_dates(self):
+        boundaries = (
+            (datetime(2026, 12, 19, 20, 59, tzinfo=timezone.utc), False),
+            (datetime(2026, 12, 19, 21, 0, tzinfo=timezone.utc), True),
+            (datetime(2027, 1, 14, 20, 59, tzinfo=timezone.utc), True),
+            (datetime(2027, 1, 14, 21, 0, tzinfo=timezone.utc), False),
+        )
+        for now, expected in boundaries:
+            with self.subTest(now=now), patch('league.context_processors.timezone.now', return_value=now):
+                response = self.client.get('/')
+                if expected:
+                    self.assertContains(response, '/static/league/fastlap-wordmark-winter.svg', count=3)
+                    self.assertContains(response, '/static/league/fastlap-monogram-winter.svg', count=1)
+                    self.assertContains(response, 'class="winter-snow" aria-hidden="true"', count=1)
+                else:
+                    self.assertNotContains(response, 'winter-snow')
+                    self.assertNotContains(response, 'fastlap-wordmark-winter.svg')
 
     def test_wordmark_is_original_local_paths_not_font_text_or_remote_images(self):
         folder = Path(__file__).parent / 'static/league'

@@ -1,1 +1,1 @@
-{% load static %}<img class="fl-wordmark" src="{% static 'league/fastlap-wordmark.svg' %}?v=5-wordmark" width="375" height="100" alt="Fastlap" decoding="async">
+{% load static %}<img class="fl-wordmark" src="{% if winter_theme %}{% static 'league/fastlap-wordmark-winter.svg' %}{% else %}{% static 'league/fastlap-wordmark.svg' %}?v=5-wordmark{% endif %}" width="375" height="100" alt="Fastlap" decoding="async">

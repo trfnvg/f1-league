@@ -1,0 +1,62 @@
+/* A decorative layer below the navigation and dialogs. */
+.winter-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  pointer-events: none;
+  contain: paint;
+}
+
+.winter-snow::before,
+.winter-snow::after,
+.winter-snow > span {
+  position: absolute;
+  inset: -480px 0 0;
+  content: "";
+  background-repeat: repeat;
+  background-size: 420px 480px;
+  animation: winter-fall 38s linear infinite;
+}
+
+.winter-snow::before {
+  opacity: .44;
+  background-image:
+    radial-gradient(circle at 70px 82px, #e1edf9 0 1px, transparent 2px),
+    radial-gradient(circle at 233px 188px, #f8fbff 0 1.4px, transparent 2.4px),
+    radial-gradient(circle at 359px 47px, #ecf5ff 0 1px, transparent 2px),
+    radial-gradient(circle at 151px 368px, #c9e2f5 0 1px, transparent 2px),
+    radial-gradient(circle at 391px 424px, #f8fbff 0 1.2px, transparent 2.2px);
+  animation-delay: -12s;
+}
+
+.winter-snow::after {
+  opacity: .28;
+  background-image:
+    radial-gradient(circle at 190px 75px, #f1f8ff 0 1.7px, transparent 3.2px),
+    radial-gradient(circle at 325px 280px, #cfdef2 0 1px, transparent 2.5px),
+    radial-gradient(circle at 47px 232px, #f1f8ff 0 1.3px, transparent 2.8px),
+    radial-gradient(circle at 276px 432px, #edf5ff 0 1.2px, transparent 2.5px);
+  animation-duration: 55s;
+  animation-delay: -37s;
+}
+
+.winter-snow > span {
+  opacity: .32;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 480'%3E%3Cg fill='none' stroke='%23deebf8' stroke-width='1.1' stroke-linecap='round'%3E%3Cpath d='M104 264v12m-5.2-9 10.4 6m-10.4 0 10.4-6m-7.4-2 2.2 2 2.2-2m-4.4 10 2.2-2 2.2 2M323 118v9m-4-7 8 5m-8 0 8-5'/%3E%3C/g%3E%3C/svg%3E");
+  animation-duration: 43s;
+  animation-delay: -24s;
+}
+
+@keyframes winter-fall {
+  from { transform: translateY(0); }
+  to { transform: translateY(480px); }
+}
+
+@media (max-width: 780px) {
+  .winter-snow { opacity: .75; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .winter-snow { display: none; }
+}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static i18n %}
 
 {% block title %}{{ event.name }} · F1 Predictions {{ event.season_year }}{% endblock %}
 
@@ -26,7 +26,7 @@
         {% elif state == "open" %}
           <span class="event-status-badge is-open">Доступно для прогноза</span>
         {% elif state == "soon" %}
-          <span class="event-status-badge is-locked">Приём с {{ event.predictions_open_at|date:"j E · H:i" }} МСК</span>
+          <span class="event-status-badge is-locked">Приём {% language 'ru' %}{{ event.predictions_open_at|date:"j E в H:i" }}{% endlanguage %}&nbsp;МСК</span>
         {% elif state == "closed" %}
           <span class="event-status-badge is-locked">{% if prediction %}Прогноз зафиксирован{% else %}Приём прогнозов закрыт{% endif %}</span>
         {% else %}
@@ -53,7 +53,7 @@
     <div class="stage-section-heading"><div><h2>{% if state == 'open' %}Собери свой прогноз.{% else %}Твой прогноз{% endif %}</h2><p>{% if state == "open" %}Сначала выбери подиум. Остальные вопросы — ниже. До дедлайна ответы можно менять.{% elif state == "soon" %}Расписание этапа уже доступно.{% else %}Ответы зафиксированы. Изменить их уже нельзя.{% endif %}</p></div></div>
 
     {% if state == "soon" %}
-      <p class="voting-status mb-0">Приём прогнозов начнётся {{ event.predictions_open_at|date:"j E в H:i" }} МСК.</p>
+      <p class="voting-status mb-0">Приём прогнозов начнётся {% language 'ru' %}{{ event.predictions_open_at|date:"j E в H:i" }}{% endlanguage %}&nbsp;МСК.</p>
     {% elif not user.is_authenticated %}
       <div class="voting-status voting-status-{{ state }} mb-0">
         Нужно

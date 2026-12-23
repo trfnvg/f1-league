@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static i18n %}
 {% block title %}Fastlap · Обзор сезона {{ season.year }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'league/nightshift-home.css' %}?v=20261026-race">{% endblock %}
 {% block content %}
@@ -16,7 +16,7 @@
       {% if featured_event %}
         {% with circuit=featured_event.circuit_visual %}
         <h2 id="featured-gp-title">{% if circuit %}{{ circuit.location }}<span>.</span>{% else %}{{ featured_event.name }}{% endif %}{% if featured_is_upcoming %}<br>Твой ход.{% elif featured_race_in_progress %}<br>На трассе.{% elif not featured_display_active %}<br>Финиш.{% endif %}</h2>
-        <p>{% if featured_is_upcoming %}Один гоночный уик-энд. И шанс изменить расклад в своей лиге.{% elif featured_display_active %}{% if featured_event.ui_state == "soon" %}Приём прогнозов с {{ featured_event.predictions_open_at|date:"j E · H:i" }} МСК.{% else %}Прогнозы зафиксированы. Следи за гонкой и результатами своего паддока.{% endif %}{% else %}Посмотри результаты этапа и новую расстановку сил.{% endif %}</p>
+        <p>{% if featured_is_upcoming %}Один гоночный уик-энд. И шанс изменить расклад в своей лиге.{% elif featured_display_active %}{% if featured_event.ui_state == "soon" %}Приём прогнозов откроется {% language 'ru' %}{{ featured_event.predictions_open_at|date:"j E в H:i" }}{% endlanguage %}&nbsp;МСК.{% else %}Прогнозы зафиксированы. Следи за гонкой и результатами своего паддока.{% endif %}{% else %}Посмотри результаты этапа и новую расстановку сил.{% endif %}</p>
         <a class="ns-primary" href="{% url 'league:event_detail' event_id=featured_event.id %}"><span>{% if featured_is_upcoming %}{% if featured_prediction %}Изменить прогноз{% else %}Сделать прогноз{% endif %}{% elif featured_event.ui_state == 'scored' %}Результаты этапа{% else %}Открыть этап{% endif %}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
         <div class="ns-racebottom">{% if circuit %}<span>{{ circuit.country }}</span><span>{{ circuit.name }}</span>{% else %}<span>SEASON {{ season.year }}</span><span>ROUND {{ featured_event.round_number }}</span>{% endif %}</div>
         {% endwith %}

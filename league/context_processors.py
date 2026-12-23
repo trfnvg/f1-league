@@ -18,6 +18,8 @@ def league_context(request):
     arcade_event = arcade_settings.competition_event if arcade_settings else None
     selected_year = (selected or active).year
     now = timezone.now()
+    today = timezone.localdate(now)
+    winter_theme = (today.month == 12 and today.day >= 20) or (today.month == 1 and today.day <= 14)
     events = getattr(request, "_navigation_events", None)
     if events is None:
         events = Event.objects.filter(season_year=selected_year).order_by("round_number")
@@ -55,4 +57,5 @@ def league_context(request):
         "next_prediction_event": current_event,
         "prediction_entry_url": prediction_entry_url,
         "viewer_avatar_url": viewer_avatar_url,
+        "winter_theme": winter_theme,
     }
