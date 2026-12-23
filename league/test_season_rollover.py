@@ -81,7 +81,9 @@ class SeasonRolloverTests(TestCase):
         url = reverse("league:event_detail", args=[first.pk])
         with patch("league.models.timezone.now", return_value=first.predictions_open_at-timedelta(seconds=1)):
             self.client.force_login(self.player)
-            self.assertContains(self.client.get(url), "Приём прогнозов начнётся 5 марта в 00:00&nbsp;МСК.")
+            response = self.client.get(url)
+            self.assertContains(response, "Приём прогнозов начнётся 5 марта в 00:00&nbsp;МСК.")
+            self.assertContains(response, 'data-default-panel="stage-prediction"')
             self.assertContains(self.client.get(reverse("league:home")), "Приём прогнозов откроется 5 марта в 00:00&nbsp;МСК.")
             self.assertContains(self.client.get(reverse("league:season_predictions")),
                 "Приём прогнозов начнётся 5 марта в 00:00&nbsp;МСК.")
