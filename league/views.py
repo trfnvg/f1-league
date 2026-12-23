@@ -1104,7 +1104,6 @@ def home(request):
             "events": events,
             "result_images": result_images,
             "season": season,
-            "season_options": Season.objects.order_by("-year"),
             "personal_dashboard": personal_dashboard,
             "featured_event": featured_event,
             "featured_prediction": featured_prediction,
@@ -2168,7 +2167,6 @@ def leaderboard(request, force_global=False):
             "latest_event": data["latest_event"],
             "round_winners": [row for row in data["rows"] if row["is_round_winner"]],
             "season": season,
-            "season_options": Season.objects.order_by("-year"),
         },
     )
 

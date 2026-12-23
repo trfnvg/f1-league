@@ -1,7 +1,7 @@
 {% extends 'leagues/base.html' %}
 {% load static %}
 {% block title %}{{ league.name }} · Fastlap{% endblock %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'league/standings.css' %}?v=6-presence"><link rel="stylesheet" href="{% static 'league/league-dashboard.css' %}?v=2">{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'league/standings.css' %}?v=7-seasons"><link rel="stylesheet" href="{% static 'league/league-dashboard.css' %}?v=2">{% endblock %}
 {% block league_page_class %}league-dashboard{% endblock %}
 {% block league_breadcrumb %}{% endblock %}
 {% block league_content %}
@@ -9,15 +9,6 @@
   <div class="league-identity">{% if league.avatar %}<img class="league-logo" src="{{ league.avatar.url }}" alt="">{% else %}<span class="league-logo league-logo-placeholder">{{ league.name|first }}</span>{% endif %}<div><p class="leagues-kicker">{{ season.year }} <span aria-hidden="true">/</span> {{ league_season.get_ruleset_display }} <span aria-hidden="true">/</span> Участников: {{ page.paginator.count }}</p><h1>{{ league.name }}</h1>{% if is_owner %}<span class="league-role">Владелец лиги</span>{% endif %}</div></div>
   <div class="league-dashboard-actions"><details class="league-switch"><summary>Сменить лигу <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></summary><div>{% for choice in league_choices %}<a href="{% url 'league:friend_league' choice.league_id %}?year={{ choice.season.year }}" {% if choice.pk == league_season.pk %}aria-current="page"{% endif %}>{{ choice.league.name }} <small>{{ choice.season.year }}</small></a>{% endfor %}<a href="{% url 'league:friend_league_create' %}">Создать лигу</a><a href="{% url 'league:friend_leagues' %}?all=1">Все лиги</a></div></details>{% if can_configure %}<a class="leagues-button leagues-button-secondary" href="{% url 'league:friend_league_settings' league.id %}?year={{ season.year }}">Управление {% include 'ui_arrow.html' %}</a>{% endif %}</div>
 </header>
-{% if season_options|length > 1 %}
-<nav class="season-switcher" aria-label="Сезоны лиги">
-  {% for option in season_options %}
-    <a href="{% url 'league:friend_league' league.id %}?year={{ option.season.year }}"{% if option.pk == league_season.pk %} aria-current="page"{% endif %}>
-      {{ option.season.year }}{% if option.season.is_archived %} <span>Архив</span>{% endif %}
-    </a>
-  {% endfor %}
-</nav>
-{% endif %}
 <div class="league-overview">
 {% if next_event %}
 <section class="league-race-card" aria-labelledby="current-gp-title">
@@ -41,7 +32,7 @@
 </section>
 {% elif not season.is_archived and can_manage and invites_enabled %}<section class="league-share league-share-empty"><div class="league-share-copy"><div><h2>Пригласить друзей</h2><p>Создайте постоянную ссылку для своей компании.</p></div></div><a class="league-share-copy-button" href="{% if can_configure %}{% url 'league:friend_league_settings' league.id %}?year={{ season.year }}#manage-invites-title{% else %}{% url 'league:friend_league_invites' league.id %}?year={{ season.year }}{% endif %}">Создать приглашение {% include 'ui_arrow.html' %}</a></section>{% endif %}
 </div>
-{% include 'leagues/standings.html' %}
+{% include 'leagues/standings.html' with show_calendar_columns=True %}
 {% if page.has_other_pages %}<nav class="leagues-pagination" aria-label="Страницы участников">{% if page.has_previous %}<a href="?year={{ season.year }}&page={{ page.previous_page_number }}">← Назад</a>{% endif %}<span>{{ page.number }} / {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?year={{ season.year }}&page={{ page.next_page_number }}">Далее →</a>{% endif %}</nav>{% endif %}
 {% endblock %}
 {% block extra_scripts %}{{ block.super }}<script src="{% static 'league/standings.js' %}?v=3" defer></script><script src="{% static 'league/prediction-presence.js' %}?v=1" defer></script>{% endblock %}

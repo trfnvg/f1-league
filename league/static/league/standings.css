@@ -128,3 +128,47 @@ body.apex-night-theme .classification :is(a,button,.classification-viewport):foc
   .classification[data-prediction-status-url] { --classification-identity: 146px; }
   .classification-count { display: none; }
 }
+
+.classification-meta {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: clamp(14px, 2.4vw, 28px);
+}
+.classification-seasons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid #ffffff20;
+  border-radius: 8px;
+  background: #171b21;
+}
+body.apex-night-theme .classification .classification-seasons a {
+  display: inline-flex;
+  min-height: 36px;
+  padding: 0 12px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  color: #a4aab4;
+  font: 600 12px/1 var(--classification-mono);
+  text-decoration: none;
+}
+body.apex-night-theme .classification .classification-seasons a[aria-current="page"] {
+  background: #2d333d;
+  color: #f3f3f3;
+  box-shadow: inset 0 -2px #ed5148;
+}
+body.apex-night-theme .classification .classification-seasons a:hover,
+body.apex-night-theme .classification .classification-seasons a:focus-visible {
+  color: #fff;
+}
+@media (max-width: 575px) {
+  .classification-head:has(.classification-seasons) { flex-wrap: wrap; }
+  .classification-meta:has(.classification-seasons) {
+    justify-content: space-between;
+    width: 100%;
+  }
+}

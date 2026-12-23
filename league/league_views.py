@@ -122,6 +122,8 @@ def detail(request, league_id):
     request.session["active_friend_league_year"] = season.season.year
     data = standings(season)
     entries = data.pop("entries")
+    scored_ids = {event.pk for event in data["result_events"]}
+    table_events = data["result_events"] + [event for event in data["events"] if event.pk not in scored_ids]
     page = Paginator(entries, 50).get_page(request.GET.get("page"))
     visible = {entry.membership.user_id for entry in page}
     data["rows"] = [r for r in data["rows"] if r["user"].pk in visible]
@@ -134,9 +136,13 @@ def detail(request, league_id):
     prediction_soon = bool(next_event and next_event.voting_state() == "soon")
     choices = list(LeagueSeason.objects.filter(league__memberships__user=request.user,
         league__memberships__is_active=True, league__archived_at__isnull=True).select_related("league", "season").order_by("-season__year", "league__name"))
+    league_options = {league.pk: season}
+    for choice in choices:
+        league_options.setdefault(choice.league_id, choice)
     token = current_invite(actor=request.user, league=league)
     invite_link = request.build_absolute_uri(reverse("league:friend_league_join", args=[token])) if token else None
-    context = dict(league=league, league_season=season, season=season.season, league_choices=choices,
+    context = dict(league=league, league_season=season, season=season.season, league_choices=league_options.values(),
+        table_events=table_events,
         season_options=[choice for choice in choices if choice.league_id == league.pk],
         invite_link=invite_link, prediction_presence=presence,
         invites_enabled=not season.is_legacy or league.legacy_key == "original-friends",

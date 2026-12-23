@@ -1,7 +1,21 @@
-(() => {
+(function calendarGlobe() {
   'use strict';
   const root = document.querySelector('[data-race-globe]');
   if (!root) return;
+  const desktop = matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)');
+  let mounted = false;
+  function updateLayout() {
+    root.hidden = !desktop.matches;
+    if (desktop.matches && !mounted) {
+      mounted = true;
+      mountGlobe(root);
+    }
+  }
+  desktop.addEventListener('change', updateLayout);
+  updateLayout();
+
+function mountGlobe(root) {
+  'use strict';
   const races = JSON.parse(document.getElementById('calendar-globe-data').textContent);
   if (!races.length) return;
   const $ = name => root.querySelector(`[data-globe-${name}]`);
@@ -158,7 +172,7 @@
     button.setAttribute('aria-label',`Показать ${race.title}, ${race.dates}`);
     button.addEventListener('click',()=>select(index));tour.append(button);tourButtons.push(button);
   });
-  root.hidden=false;select(initial,false,true,false);
+  select(initial,false,true,false);
   $('cover').addEventListener('error',()=>{$('cover').hidden=true;});
   zoneSelector?.addEventListener('change',()=>showCard(displayed,true));
   $('schedule').addEventListener('click',event=>{
@@ -310,8 +324,7 @@
     if(visible){if(!initialized)init();lastFrame=0;requestFrame();}
     else{if(raf)cancelAnimationFrame(raf);raf=0;}
   },{threshold:.05});observer.observe(stage);
-  // On a phone the information card can be visible below the off-screen Earth.
-  // Keep its countdown live without running the GPU for that part of the page.
+  // Keep the countdown live while the card is visible, even with Earth off-screen.
   new IntersectionObserver(entries=>{
     clearInterval(countdownTimer);
     if(entries[entries.length-1].isIntersecting){tick();countdownTimer=setInterval(()=>{if(!document.hidden)tick();},1000);}
@@ -378,4 +391,5 @@
   // remains native. Wheel scrolling is never hijacked to zoom the Earth.
   stage.addEventListener('touchmove',event=>{if(renderer&&event.cancelable)event.preventDefault();},{passive:false});
   reduced.addEventListener('change',()=>{if(reduced.matches){setAuto(false);if(animation){orientation=animation.to;animation=null;}}requestFrame();});
+}
 })();

@@ -1,19 +1,22 @@
 """Download explicitly selected, freely licensed Commons photos; emit credits JSON.
 
 Development-only: python tools/fetch_calendar_photos.py
-Binary assets are downloaded unchanged from Commons (1280px thumbnails).
+Licensed originals from Commons are resized for the calendar.
 Review stdout before adding it as league/data/calendar_photos.json.
 No network request is ever made by the calendar page or migrations.
 """
 import hashlib
 import argparse
 import html
+from io import BytesIO
 import json
 from pathlib import Path
 import re
 import sys
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
+
+from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADERS = {"User-Agent": "FastlapCalendar/1.0 (https://fastlap.ru; photo attribution)"}
@@ -22,6 +25,15 @@ HEADERS = {"User-Agent": "FastlapCalendar/1.0 (https://fastlap.ru; photo attribu
 def fetch(url):
     with urlopen(Request(url, headers=HEADERS), timeout=40) as response:
         return response.read()
+
+
+def cover_jpeg(raw):
+    with Image.open(BytesIO(raw)) as original:
+        image = ImageOps.exif_transpose(original).convert("RGB")
+        image.thumbnail((1600, 1150), Image.Resampling.LANCZOS)
+        output = BytesIO()
+        image.save(output, format="JPEG", quality=86, optimize=True, progressive=True)
+        return output.getvalue()
 
 
 def main(reuse_existing=False, replace_reviewed=False, only=None):
@@ -38,7 +50,7 @@ def main(reuse_existing=False, replace_reviewed=False, only=None):
         batch = pairs[start:start + 8]
         query = urlencode({"action": "query", "format": "json", "prop": "imageinfo",
             "titles": "|".join("File:" + source[0] for _, source in batch),
-            "iiprop": "url|extmetadata", "iiurlwidth": 1280,
+            "iiprop": "url|extmetadata",
             "iiextmetadatafilter": "Artist|LicenseShortName|LicenseUrl"})
         data = json.loads(fetch("https://commons.wikimedia.org/w/api.php?" + query))
         pages = {page["title"]: page for page in data["query"]["pages"].values()}
@@ -48,12 +60,12 @@ def main(reuse_existing=False, replace_reviewed=False, only=None):
             license_name = metadata["LicenseShortName"]["value"]
             if not re.fullmatch(r"CC BY(?:-SA)? [\d.]+|CC0|Public domain", license_name):
                 raise ValueError(f"Photo license requires manual review: {key}: {license_name}")
-            url = info.get("thumburl", info["url"]).split("?")[0]
+            url = info["url"].split("?")[0]
             if urlsplit(url).hostname not in ("upload.wikimedia.org", "thumb.wikimedia.org"):
                 raise ValueError("Unexpected image host")
             relative = f"league/images/calendar/{key}.jpg"
             target = ROOT / "league" / "static" / relative
-            photo = target.read_bytes() if reuse_existing and target.exists() else fetch(url)
+            photo = target.read_bytes() if reuse_existing and target.exists() else cover_jpeg(fetch(url))
             if not photo.startswith(b"\xff\xd8"):
                 raise ValueError(f"Not a JPEG: {key}")
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -63,7 +75,8 @@ def main(reuse_existing=False, replace_reviewed=False, only=None):
             target.write_bytes(photo)
             manifest[key] = {"path": relative, "alt": alt,
                 "author": html.unescape(re.sub(r"<[^>]+>", "", metadata["Artist"]["value"])).strip(),
-                "license": license_name, "license_url": metadata["LicenseUrl"]["value"],
+                "license": license_name,
+                "license_url": metadata.get("LicenseUrl", {}).get("value", "https://creativecommons.org/publicdomain/mark/1.0/"),
                 "source_url": info["descriptionurl"], "download_url": url,
                 "sha256": hashlib.sha256(photo).hexdigest()}
             print(f"Downloaded {key}: {len(photo)} bytes", file=sys.stderr, flush=True)

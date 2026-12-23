@@ -1,10 +1,13 @@
 /* Race atlas: daylight Earth on the site's neutral charcoal surface. */
 .race-globe {
   --rg-ink:#f0f1f3; --rg-muted:#9da5b0; --rg-red:#f35a50;
-  position:relative; isolation:isolate; display:grid;
+  position:relative; isolation:isolate; display:none;
   grid-template-columns:minmax(300px,.92fr) minmax(0,1.5fr);
   min-width:0; margin:0 0 32px; border:1px solid #3b414b; border-radius:18px;
   background:#20252d; overflow:hidden;
+}
+@media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+  .race-globe:not([hidden]) { display:grid; }
 }
 .rg-heading { grid-column:1/-1; display:flex; justify-content:space-between; align-items:flex-end; gap:24px; padding:27px 30px 25px; border-bottom:1px solid #ffffff10; }
 .rg-copy { grid-row:2; min-width:0; padding:26px 0 26px 26px; z-index:2; }
@@ -110,28 +113,6 @@
   .rg-copy { padding:23px 0 24px 23px; }.race-calendar .race-globe h2 { font-size:28px; }.rg-heading { padding:24px; }.rg-intro { font-size:10px; }
   .rg-card { padding:18px 18px 11px; }.rg-world-bottom { left:19px; right:19px; }.rg-world-bottom small { display:none; }
   .rg-world-top { left:20px; right:20px; }.rg-world-top>span { font-size:7px; gap:5px; }
-}
-@media(max-width:760px) {
-  .race-globe { grid-template-columns:minmax(0,1fr); border-radius:16px; }
-  .rg-copy { display:contents; }.race-globe .rg-heading h2,.race-globe .rg-intro { display:none; }
-  .rg-heading { grid-row:1; padding:16px 18px; }.race-globe .rg-kicker { margin:0; font-size:8px; }
-  .rg-world { grid-row:2; min-height:0; height:370px; }
-  .rg-card { grid-row:4; max-width:none; margin:14px; padding:18px 19px 10px; }
-  .rg-card-top { margin-bottom:14px; }.rg-circuit { margin-bottom:14px; }.rg-card-middle { padding-bottom:14px; }
-  .rg-departure { min-height:87px; padding:14px 0; }
-  .race-calendar .race-globe h3 { font-size:30px; }.rg-clock { max-width:310px; }
-  .rg-world-top { top:14px; left:18px; right:18px; }
-  .rg-world-bottom { bottom:35px; left:18px; right:18px; }.rg-world-bottom p { font-size:9px; gap:7px; }.race-globe .rg-world-bottom p>svg { width:18px; height:22px; }
-  .rg-credit { bottom:12px; left:18px; font-size:7px; }.rg-tour { grid-row:3; padding:8px 9px; gap:5px; }
-  .race-globe .rg-tour-item { flex-basis:128px; padding:10px 13px; }.race-globe .rg-tour-arrow { width:28px; }
-  .rg-world .rg-pin-label { font-size:8px; padding:4px 6px; }
-}
-@media(max-width:360px) {
-  .rg-world { height:325px; }.rg-world-top>span { font-size:6px; gap:4px; }
-  .rg-card { margin-inline:10px; padding-inline:15px; }
-  .rg-world-bottom p { font-size:8px; gap:5px; }.race-globe .rg-world-bottom p>svg { width:16px; }
-  .race-calendar svg.rg-track { width:86px; }.rg-card-middle { gap:7px; }
-  .rg-actions { gap:11px; }.rg-schedule { font-size:10px; }
 }
 @media(prefers-reduced-motion:no-preference) {
   .rg-controls button,.rg-tour-item,.race-globe .rc-button { transition:background-color .18s,color .18s,border-color .18s; }

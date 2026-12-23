@@ -23,7 +23,7 @@ from django.contrib.staticfiles import finders
 from django.core.management import call_command
 from django.test import Client, override_settings
 from django.urls import reverse
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from league.models import Event
 from league.calendar_event_sync import sync_calendar_events_v1
 
@@ -108,6 +108,15 @@ def run(browser_name, output):
                 assert page.locator("#grand-prix-shanghai [data-calendar-session=SQ]").count() == 1
                 assert page.locator("#grand-prix-shanghai [data-calendar-session=FP2]").count() == 0
                 globe = page.locator('[data-race-globe]')
+                if width < 1024:
+                    assert globe.is_hidden()
+                    assert globe.get_attribute('data-globe-renderer') is None
+                    page.locator('[data-filter="all"]').click()
+                    assert page.locator(".rc-card:visible").count() == 23
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                    page.screenshot(path=str(output / f"{width}-calendar.png"))
+                    context.close()
+                    continue
                 assert globe.is_visible()
                 page.wait_for_function("document.querySelector('[data-race-globe]').dataset.globeRenderer")
                 assert globe.get_attribute('data-globe-renderer') == 'webgl', (browser_name, width)
@@ -239,103 +248,47 @@ def run(browser_name, output):
                 assert page.locator('#featured-gp-title').is_visible()
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
                 context.close()
-            # Real touch input, orientation changes, automatic rotation suspended off-screen.
+            # A touch-only device keeps the calendar in both orientations without
+            # initializing the globe or requesting its texture images.
             context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+            context.route('https://**', lambda route: route.abort())
+            page = context.new_page()
+            textures = []
+            page.on('request', lambda request: textures.append(request.url) if '/images/globe/earth-' in request.url else None)
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(base + '/calendar/', wait_until='networkidle')
+            assert page.locator('[data-race-globe]').is_hidden()
+            page.locator('[data-filter="all"]').tap()
+            assert page.locator('.rc-card:visible').count() == 23
+            page.set_viewport_size({'width': 844, 'height': 390})
+            assert page.locator('[data-race-globe]').is_hidden()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+            page.set_viewport_size({'width': 1180, 'height': 700})
+            assert page.locator('[data-race-globe]').is_hidden()
+            assert not textures
+            context.close()
+
+            context = browser.new_context(viewport={'width': 1440, 'height': 900})
             context.route('https://**', lambda route: route.abort())
             page = context.new_page()
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(base + '/calendar/', wait_until='networkidle')
             page.wait_for_function("document.querySelector('[data-race-globe]').dataset.globeRenderer === 'webgl'")
-            page.locator('[data-globe-race=monaco]').tap()
-            assert page.locator('[data-globe-location]').inner_text() == 'Монако'
-            page.locator('[data-globe-stage]').scroll_into_view_if_needed()
-            stage = page.locator('[data-globe-stage]')
-            page.locator('[data-globe-home]').tap()
-            page.wait_for_timeout(500)
-            page.locator('[data-globe-pin=las-vegas]').tap()
-            assert page.locator('[data-globe-location]').inner_text() == 'Лас-Вегас'
-            assert page.locator('.rg-pin.is-labelled').count() == 1
-            page.locator('[data-globe-home]').tap()
-            page.wait_for_timeout(500)
-            if browser_name == 'chromium':
-                # Trusted mobile touch input, not synthetic JS pointer events.
-                # CDP is restricted to this disposable Playwright test context.
-                touch = context.new_cdp_session(page)
-                box = stage.bounding_box()
-                cx, cy = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
-                get_axes = """node => {const gl=node.getContext('webgl'),program=gl.getParameter(gl.CURRENT_PROGRAM);
-                    return Array.from(gl.getUniform(program,gl.getUniformLocation(program,'axes')));}"""
-                get_radius = """node => {const gl=node.getContext('webgl'),program=gl.getParameter(gl.CURRENT_PROGRAM);
-                    return gl.getUniform(program,gl.getUniformLocation(program,'radius'));}"""
-                canvas = page.locator('[data-globe-canvas]')
-                initial_scroll = page.evaluate('[scrollX, scrollY, visualViewport.scale]')
-
-                def swipe(start, end):
-                    touch.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': start[0], 'y': start[1], 'id': 1}]})
-                    for step in range(1, 7):
-                        x = start[0] + (end[0]-start[0])*step/6
-                        y = start[1] + (end[1]-start[1])*step/6
-                        touch.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x, 'y': y, 'id': 1}]})
-                        page.wait_for_timeout(20)
-                    touch.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
-                    page.wait_for_timeout(80)
-
-                for dx, dy in ((0, -70), (0, 70), (-65, 0), (65, 0), (45, -50)):
-                    before = canvas.evaluate(get_axes)
-                    swipe((cx, cy), (cx+dx, cy+dy))
-                    after = canvas.evaluate(get_axes)
-                    assert max(abs(a-b) for a,b in zip(before,after)) > .01, (dx, dy)
-                    assert page.evaluate('[scrollX, scrollY, visualViewport.scale]') == initial_scroll
-                    assert page.locator('[data-globe-race][aria-pressed=true]').get_attribute('data-globe-race') == 'mexico'
-                # Pinching zooms the Earth, never the browser viewport.
-                radius = canvas.evaluate(get_radius)
-                touch.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': cx-30, 'y': cy, 'id': 1}, {'x': cx+30, 'y': cy, 'id': 2}]})
-                for spread in (35, 45, 55, 65):
-                    touch.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': cx-spread, 'y': cy, 'id': 1}, {'x': cx+spread, 'y': cy, 'id': 2}]})
-                    page.wait_for_timeout(30)
-                touch.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
-                page.wait_for_timeout(80)
-                assert canvas.evaluate(get_radius) > radius * 1.3
-                assert page.evaluate('[scrollX, scrollY, visualViewport.scale]') == initial_scroll
-                # Cancellation must release pointer state, allowing the next gesture.
-                touch.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': cx, 'y': cy, 'id': 1}]})
-                touch.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': cx+20, 'y': cy+20, 'id': 1}]})
-                assert stage.evaluate("node => node.classList.contains('is-dragging')")
-                touch.send('Input.dispatchTouchEvent', {'type': 'touchCancel', 'touchPoints': []})
-                assert not stage.evaluate("node => node.classList.contains('is-dragging')")
-                page.locator('[data-globe-home]').tap()
-                page.wait_for_timeout(500)
-                pin_box = page.locator('[data-globe-pin=las-vegas]').bounding_box()
-                px, py = pin_box['x'] + pin_box['width']/2, pin_box['y'] + pin_box['height']/2
-                swipe((px, py), (px+45, py+25))
-                assert page.locator('[data-globe-location]').inner_text() == 'Мехико', 'Dragging a marker must not select it'
-                # A browser-height change must not resize the map or shift the layout sideways.
-                old_width = stage.bounding_box()['width']
-                page.set_viewport_size({'width': 390, 'height': 720})
-                assert stage.bounding_box()['width'] == old_width
-                assert page.evaluate('scrollX === 0 && document.documentElement.scrollWidth <= innerWidth + 1')
-                page.set_viewport_size({'width': 390, 'height': 844})
-                page.locator('[data-globe-card]').scroll_into_view_if_needed()
-                card_box = page.locator('[data-globe-card]').bounding_box()
-                before_scroll = page.evaluate('scrollY')
-                swipe((card_box['x']+25, card_box['y']+150), (card_box['x']+25, card_box['y']+50))
-                assert page.evaluate('scrollY') > before_scroll + 20, 'Page scrolling outside the map must stay native'
-                touch.detach()
-                stage.scroll_into_view_if_needed()
-            page.locator('[data-globe-home]').tap()
-            stage.scroll_into_view_if_needed()
-            page.locator('[data-globe-motion]').tap()
-            page.wait_for_timeout(500)
+            page.set_viewport_size({'width': 768, 'height': 900})
+            expect(page.locator('[data-race-globe]')).to_be_hidden()
+            page.set_viewport_size({'width': 1440, 'height': 900})
+            expect(page.locator('[data-race-globe]')).to_be_visible()
+            page.locator('[data-globe-motion]').click()
+            page.wait_for_timeout(300)
             active_frames = int(page.locator('[data-race-globe]').get_attribute('data-globe-frame'))
             page.wait_for_timeout(250)
             assert int(page.locator('[data-race-globe]').get_attribute('data-globe-frame')) > active_frames
             page.locator('.rc-credits').scroll_into_view_if_needed()
-            page.wait_for_timeout(150)
+            page.wait_for_timeout(200)
             stopped = page.locator('[data-race-globe]').get_attribute('data-globe-frame')
             page.wait_for_timeout(250)
             assert page.locator('[data-race-globe]').get_attribute('data-globe-frame') == stopped
-            page.set_viewport_size({'width': 844, 'height': 390})
-            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+            page.locator('[data-globe-stage]').scroll_into_view_if_needed()
             # Context loss must leave accessible race buttons and the original schedule intact.
             lost_context = page.evaluate_handle("document.querySelector('[data-globe-canvas]').getContext('webgl').getExtension('WEBGL_lose_context')")
             lost_context.evaluate('extension => extension.loseContext()')
@@ -348,7 +301,7 @@ def run(browser_name, output):
             page.wait_for_function("document.querySelector('[data-race-globe]').dataset.globeRenderer === 'webgl'")
             page.wait_for_function("!document.querySelector('[data-globe-pin=melbourne]').hidden")
             context.close()
-            context = browser.new_context(viewport={'width': 390, 'height': 900})
+            context = browser.new_context(viewport={'width': 1440, 'height': 900})
             context.route('https://**', lambda route: route.abort())
             context.add_init_script("""(() => {
                 const original=HTMLCanvasElement.prototype.getContext;
@@ -376,7 +329,7 @@ def run(browser_name, output):
             assert page.locator('[data-race-globe]').is_hidden()
             browser.close()
         assert not errors, errors
-        print(f"Calendar UI OK ({browser_name}): 5 sizes, click-only labels, full 360-degree rotation, selection/drag/zoom, mobile gestures, native page scroll, idle/offscreen pause, context-loss fallback, 23 cards, sessions, covers, timezones, filters, no-JS fallback. {output}")
+        print(f"Calendar UI OK ({browser_name}): 5 sizes, click-only labels, full 360-degree rotation, selection/drag/zoom, desktop render and mobile without WebGL or texture downloads, idle pause, context-loss fallback, 23 cards, sessions, covers, timezones, filters, no-JS fallback. {output}")
     finally:
         server.shutdown()
 

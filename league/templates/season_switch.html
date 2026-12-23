@@ -1,9 +1,0 @@
-{% if season_options|length > 1 %}
-<nav class="season-switcher" aria-label="Сезон чемпионата">
-  {% for option in season_options %}
-    <a href="{{ season_switch_url }}?season={{ option.year }}"{% if option.year == season.year %} aria-current="page"{% endif %}>
-      {{ option.year }}{% if option.is_archived %} <span>Архив</span>{% endif %}
-    </a>
-  {% endfor %}
-</nav>
-{% endif %}

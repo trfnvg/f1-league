@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static tz i18n %}
 {% block title %}Календарь Формулы-1 {{ calendar_year }} · Fastlap{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'league/race-calendar.css' %}"><link rel="stylesheet" href="{% static 'league/calendar-globe.css' %}?v=3">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'league/race-calendar.css' %}"><link rel="stylesheet" href="{% static 'league/calendar-globe.css' %}?v=4">{% endblock %}
 {% block content %}
 {% language 'ru' %}
 <div class="race-calendar" data-race-calendar>
@@ -10,11 +10,7 @@
     {% if calendar_years|length > 1 %}<form method="get" class="rc-season"><label for="calendar-season">Сезон</label><div class="rc-select"><select id="calendar-season" name="season">{% for year in calendar_years %}<option value="{{ year }}"{% if year == calendar_year %} selected{% endif %}>{{ year }}</option>{% endfor %}</select><button type="submit" aria-label="Открыть выбранный сезон">{% include 'ui_arrow.html' %}</button></div></form>{% else %}<span class="rc-season-badge">СЕЗОН <b>{{ calendar_year }}</b></span>{% endif %}
   </header>
 
-  <div class="rc-season-links">
-  <a href="{% url 'league:drivers' %}?season={{ calendar_year }}">Гонщики и команды {{ calendar_year }} {% include 'ui_arrow.html' %}</a>
-  {% if calendar_year == 2027 %}<a href="https://www.formula1.com/en/racing/2027/pre-season-testing" target="_blank" rel="noopener noreferrer">Тесты в Бахрейне · 24–27 февраля {% include 'ui_arrow.html' %}</a>{% endif %}
-</div>
-{% include 'calendar_globe.html' %}
+  {% include 'calendar_globe.html' %}
 
   {% if calendar_next %}{% with race=calendar_next %}
   <section class="rc-feature" aria-labelledby="next-grand-prix">
@@ -70,9 +66,9 @@
   <p class="rc-filter-empty" data-calendar-empty role="status" hidden>Нет этапов с такими условиями. Выбери другой фильтр.</p>
 
   <footer class="rc-footnote"><p data-calendar-zone-note>Время сессий — московское (UTC+3). Даты уик-эндов — по месту проведения.</p><p>Расписание может меняться.{% if calendar_checked_on %} Проверено {{ calendar_checked_on|date:'d.m.Y' }}.{% endif %} Дедлайн прогнозов указан отдельно на странице этапа.</p>
-    {% if calendar_credits %}<details class="rc-credits"><summary>Фотографии и источники</summary><p>Архивные кадры Формулы-1 иллюстрируют календарь, это не обязательно фотографии сезона {{ calendar_year }}. Загруженные обложки этапов имеют приоритет. Фотографии кадрируются без искажения пропорций.</p><ul>{% for photo in calendar_credits %}<li><a href="{{ photo.source_url }}" target="_blank" rel="noopener noreferrer">{{ photo.alt }}</a><span>{{ photo.author }} · <a href="{{ photo.license_url }}" target="_blank" rel="noopener noreferrer">{{ photo.license }}</a></span></li>{% endfor %}</ul><a href="https://www.formula1.com/en/racing/{{ calendar_year }}" target="_blank" rel="noopener noreferrer">Официальный календарь Formula 1 {% include 'ui_arrow.html' %}</a></details>{% endif %}
+    {% if calendar_credits %}<details class="rc-credits"><summary>Фотографии и источники</summary><p>Кадры Формулы-1 сезона 2026. У каждого фото указан Гран-при, на котором оно снято. Изображения уменьшены и кадрированы для календаря.</p><ul>{% for photo in calendar_credits %}<li><a href="{{ photo.source_url }}" target="_blank" rel="noopener noreferrer">{{ photo.alt }}</a><span>{{ photo.author }} · <a href="{{ photo.license_url }}" target="_blank" rel="noopener noreferrer">{{ photo.license }}</a></span></li>{% endfor %}</ul><a href="https://www.formula1.com/en/racing/{{ calendar_year }}" target="_blank" rel="noopener noreferrer">Официальный календарь Formula 1 {% include 'ui_arrow.html' %}</a></details>{% endif %}
   </footer>
 </div>
 {% endlanguage %}
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'league/race-calendar.js' %}?v=2" defer></script><script src="{% static 'league/calendar-globe.js' %}?v=3" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'league/race-calendar.js' %}?v=2" defer></script><script src="{% static 'league/calendar-globe.js' %}?v=4" defer></script>{% endblock %}

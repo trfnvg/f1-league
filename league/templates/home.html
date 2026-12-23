@@ -3,8 +3,6 @@
 {% block title %}Fastlap · Обзор сезона {{ season.year }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'league/nightshift-home.css' %}?v=20261026-race">{% endblock %}
 {% block content %}
-{% url 'league:home' as season_switch_url %}
-{% include 'season_switch.html' %}
 <div class="ns-home" data-server-time="{{ page_server_time|date:'c' }}"{% if featured_switch_at %} data-stage-switch="{{ featured_switch_at|date:'c' }}"{% endif %}>
 <header class="ns-page-intro">
   <div><div class="ns-kicker">СЕЗОН {{ season.year }} · ТВОЙ КОМАНДНЫЙ ПУНКТ</div><h1>Гонка начинается<br><span>до старта.</span></h1><p>Предсказывай результат. Забирай очки. Напоминай друзьям, кто здесь лучше разбирается в гонках.</p></div>

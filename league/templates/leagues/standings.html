@@ -1,4 +1,5 @@
 {% load league_extras %}
+{% with columns=table_events|default:result_events %}
 <section class="classification" aria-labelledby="classification-title"{% if prediction_presence.event %} data-prediction-status-url="{% url 'league:friend_league_prediction_status' league.id %}?year={{ season.year }}" data-prediction-event="{{ prediction_presence.event.id }}"{% endif %}>
   <header class="classification-head">
     <div>
@@ -7,7 +8,18 @@
       <p>{% if latest_event %}После R{{ latest_event.round_number|stringformat:'02d' }} · {{ latest_event.name }}{% else %}Результаты появятся после первого этапа.{% endif %}</p>
       {% if round_winners and latest_event %}<p class="classification-last-winner">Победитель последнего этапа: {% for winner in round_winners %}<a href="{% url 'league:player_profile' winner.user.id %}?season={{ season.year }}">{{ winner.user|player_name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
     </div>
-    <span class="classification-count">{% if page %}{{ page.paginator.count }}{% else %}{{ rows|length }}{% endif %}<small>Участников</small></span>
+    <div class="classification-meta">
+      {% if league and season_options|length > 1 %}
+      <nav class="classification-seasons" aria-label="Сезоны лиги">
+        {% for option in season_options %}
+        <a href="{% url 'league:friend_league' league.id %}?year={{ option.season.year }}"{% if option.pk == league_season.pk %} aria-current="page"{% endif %}{% if option.season.is_archived %} aria-label="{{ option.season.year }} Архив"{% endif %}>
+          {{ option.season.year }}
+        </a>
+        {% endfor %}
+      </nav>
+      {% endif %}
+      <span class="classification-count">{% if page %}{{ page.paginator.count }}{% else %}{{ rows|length }}{% endif %}<small>Участников</small></span>
+    </div>
   </header>
   {% if prediction_presence.event %}
   <div class="classification-presence" data-presence-panel>
@@ -17,22 +29,22 @@
   {% endif %}
   {% if rows %}
   <div class="classification-toolbar">
-    <span>Очки по этапам <small>От последнего к первому</small></span>
+    <span>Очки по этапам <small>{% if show_calendar_columns and not season.is_archived %}{% if result_events %}Сначала последние результаты{% else %}По календарю{% endif %}{% else %}От последнего к первому{% endif %}</small></span>
     <div class="classification-controls" hidden>
-      <button type="button" data-table-step="-1" aria-label="К более новым этапам"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg></button>
-      <button type="button" data-table-step="1" aria-label="К более ранним этапам"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button>
+      <button type="button" data-table-step="-1" aria-label="Прокрутить этапы влево"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg></button>
+      <button type="button" data-table-step="1" aria-label="Прокрутить этапы вправо"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button>
     </div>
   </div>
   <div class="classification-viewport" tabindex="0" role="region" aria-label="Очки игроков по этапам" aria-describedby="classification-instructions">
-    <table class="classification-table" style="--classification-events:{{ result_events|length }}">
-      <caption class="visually-hidden">Зачёт сезона {{ season.year }}{% if league %}: {{ league.name }}{% endif %}. Этапы от последнего завершённого к первому.</caption>
-      <colgroup><col class="classification-identity-col"><col class="classification-total-col">{% for e in result_events %}<col class="classification-event-col">{% endfor %}</colgroup>
+    <table class="classification-table" style="--classification-events:{{ columns|length }}">
+      <caption class="visually-hidden">Зачёт сезона {{ season.year }}{% if league %}: {{ league.name }}{% endif %}. Очки и этапы сезона.</caption>
+      <colgroup><col class="classification-identity-col"><col class="classification-total-col">{% for e in columns %}<col class="classification-event-col">{% endfor %}</colgroup>
       <thead><tr>
         <th scope="col" class="classification-identity">Место / Игрок</th>
         <th scope="col" class="classification-pinned-total">Всего</th>
-        {% for e in result_events %}
+        {% for e in columns %}
         <th scope="col" class="classification-stage-header" data-round-id="{{ e.id }}">
-          <a href="{% if league %}{% url 'league:friend_league_event' league.id e.id %}?manage=1{% else %}{% url 'league:event_detail' e.id %}{% endif %}" title="{{ e.name }}"><strong>R{{ e.round_number|stringformat:'02d' }}</strong><small>{% if e.circuit_visual %}{{ e.circuit_visual.location }}{% else %}{{ e.name }}{% endif %}</small></a>
+          <a href="{% if league %}{% url 'league:friend_league_event' league.id e.id %}{% if e in result_events or e.status == 'scored' %}?manage=1{% endif %}{% else %}{% url 'league:event_detail' e.id %}{% endif %}" title="{{ e.name }}"><strong>R{{ e.round_number|stringformat:'02d' }}</strong><small>{% if e.circuit_visual %}{{ e.circuit_visual.location }}{% else %}{{ e.name }}{% endif %}</small></a>
         </th>
         {% endfor %}
       </tr></thead>
@@ -50,7 +62,7 @@
             </div>
           </th>
           <td class="classification-pinned-total"><strong class="classification-total" aria-label="{{ r.total }} очков"><span data-count-to="{{ r.total }}" aria-hidden="true">{{ r.total }}</span></strong></td>
-          {% for e in result_events %}{% score_for scores_map r.user.id e.id as s %}
+          {% for e in columns %}{% score_for scores_map r.user.id e.id as s %}
           <td class="classification-result{% if not s %} is-unscored{% elif s.points < 0 %} is-penalty{% endif %}">{% if s %}<a class="classification-score" href="{% if league %}{% url 'league:friend_league_score' league.id e.id r.user.id %}{% else %}{% url 'league:score_detail' e.id r.user.id %}{% endif %}" aria-label="Разбор: {{ r.user|player_name }}, {{ e.name }}, {{ s.points }} очков"><span data-count-to="{{ s.points }}" aria-hidden="true">{{ s.points }}</span></a>{% else %}<span class="classification-score"><span class="visually-hidden">Нет результата</span>—</span>{% endif %}</td>
           {% endfor %}
         </tr>
@@ -58,6 +70,7 @@
       </tbody>
     </table>
   </div>
-  <div class="classification-foot" id="classification-instructions">{% if result_events %}Листайте к ранним этапам вправо. Игроки и общий счёт остаются слева.{% else %}Очки по этапам появятся после подведения результатов.{% endif %}</div>
+  <div class="classification-foot" id="classification-instructions">{% if columns %}Листайте этапы вправо. Игроки и общий счёт остаются слева.{% else %}Очки по этапам появятся после подведения результатов.{% endif %}</div>
   {% else %}<div class="classification-empty"><strong>Здесь появятся результаты участников</strong><p>{% if league %}Пригласите друзей в лигу, чтобы начать соревнование.{% else %}Зачёт обновится после первого этапа.{% endif %}</p></div>{% endif %}
 </section>
+{% endwith %}
