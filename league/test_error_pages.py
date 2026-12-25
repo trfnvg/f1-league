@@ -37,6 +37,7 @@ class ErrorPageTests(SimpleTestCase):
                     response = client.get(url)
                     self.assertContains(response, "FASTLAP /", status_code=status)
                     self.assertContains(response, 'href="/"', status_code=status)
+                    self.assertContains(response, 'href="/favicon.ico?v=5-trajectory"', count=1, status_code=status)
                     self.assertNotContains(response, "private exception", status_code=status)
                     self.assertNotContains(response, "private database", status_code=status)
                     self.assertIn("no-store", response["Cache-Control"])

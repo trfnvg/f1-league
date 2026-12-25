@@ -55,7 +55,9 @@ class ArcadeControlTests(TestCase):
 
     def test_lights_out_lab_is_staff_only_and_release_is_opt_in(self):
         preview = reverse("league:lights_out_lab")
-        self.assertContains(self.client.get(preview), "data-lamp", count=5)
+        response = self.client.get(preview)
+        self.assertContains(response, "data-lamp", count=5)
+        self.assertContains(response, 'href="/static/league/fastlap-tab-v5.ico"', count=1)
         public_game = reverse("league:arcade_game", args=["lights-out"])
         self.assertTrue(self.client.get(public_game).context["arcade_test_mode"])
         self.client.force_login(self.player)
