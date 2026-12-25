@@ -121,7 +121,9 @@
       {% empty %}<p class="ns-empty">Таблица появится после первых прогнозов.</p>{% endfor %}</div>
       <div class="ns-bottomstrip"><span>Каждый этап меняет расстановку сил.</span><a href="{% url 'league:friend_league' home_league.league_id %}?year={{ season.year }}">Моя лига {% include 'ui_arrow.html' %}</a></div>
       {% else %}
-      <p class="ns-empty">Таблица очков появится здесь после вступления в лигу.</p>
+      <div class="ns-rankrows">
+        <p class="ns-empty">Таблица очков появится здесь после вступления в лигу.</p>
+      </div>
       <div class="ns-bottomstrip"><a href="{% url 'league:friend_leagues' %}">Мои лиги {% include 'ui_arrow.html' %}</a></div>
       {% endif %}
     </div>
