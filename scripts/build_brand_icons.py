@@ -20,7 +20,7 @@ def build():
         pixels = page.screenshot(omit_background=True)
         browser.close()
     with Image.open(io.BytesIO(pixels)) as source:
-        for name in ("favicon.ico", "fastlap-tab-v4.ico"):
+        for name in ("favicon.ico", "fastlap-tab-v5.ico"):
             source.save(root / name, format="ICO", sizes=[(16, 16), (32, 32), (48, 48)])
         for size in (32, 48):
             source.resize((size, size), Image.Resampling.LANCZOS).save(root / f"favicon-{size}.png", optimize=True)

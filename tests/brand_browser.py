@@ -43,7 +43,7 @@ def run(engine, output):
       </style><main><header><span>FASTLAP / WORDMARK</span><span>RACE PREDICTION CLUB</span></header>
       <section><img src="/static/league/fastlap-wordmark.svg" alt="Fastlap"></section>
       <div class="sizes"><div><img width="176" src="/static/league/fastlap-wordmark.svg" alt="Fastlap"></div>
-      <div><img width="123" src="/static/league/fastlap-wordmark.svg" alt="Fastlap"></div>
+      <div><img width="132" src="/static/league/fastlap-wordmark.svg" alt="Fastlap"></div>
       <div><img width="42" src="/static/league/fastlap-monogram.svg" alt="FL"></div></div></main></html>'''
 
     class Handler(BaseHTTPRequestHandler):
@@ -86,7 +86,7 @@ def run(engine, output):
                     page.goto(base + path, wait_until='networkidle')
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), (width, path)
                     assert page.locator('.fl-brandmark').count() == 0
-                    assert page.locator('link[rel=icon]').get_attribute('href') == '/static/league/fastlap-tab-v4.ico'
+                    assert page.locator('link[rel=icon]').get_attribute('href') == '/static/league/fastlap-tab-v5.ico'
                     if width <= 780:
                         link = page.locator('.site-header .nightshift-mobile-brand')
                         image = link.locator('.fl-wordmark')
@@ -101,6 +101,7 @@ def run(engine, output):
                         image = link.locator('.fl-wordmark')
                         assert link.locator('.fl-compactmark').is_hidden()
                     assert image.is_visible(), (width, path)
+                    assert image.get_attribute('src').endswith('?v=6-trajectory')
                     assert image.evaluate('node => node.complete && node.naturalWidth > 0')
                     assert image.evaluate('node => Math.abs(node.clientWidth/node.clientHeight-node.naturalWidth/node.naturalHeight) < .12')
                     assert link.get_attribute('aria-label') == 'Fastlap — обзор'
@@ -120,7 +121,7 @@ def run(engine, output):
             page.screenshot(path=str(output / 'wordmark-preview.png'))
             browser.close()
         assert not errors, errors
-        print(f'Brand UI OK ({engine}): nine widths, public/signed-in/login, outlined assets, compact rail, menu, no font dependency, unchanged favicon. {output}')
+        print(f'Brand UI OK ({engine}): nine widths, Trajectory in the navbar, compact rail, menu and favicon. {output}')
     finally:
         server.shutdown()
 

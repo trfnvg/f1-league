@@ -4,6 +4,10 @@ from unittest.mock import patch
 from xml.etree import ElementTree
 
 from django.test import TestCase, override_settings
+from PIL import Image
+
+
+ASSETS = Path(__file__).parent / 'static/league'
 
 
 @override_settings(STORAGES={
@@ -15,7 +19,9 @@ class BrowserIconTests(TestCase):
         response = self.client.get('/favicon.ico')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Content-Type'], 'image/x-icon')
-        self.assertTrue(b''.join(response.streaming_content).startswith(b'\x00\x00\x01\x00'))
+        binary = b''.join(response.streaming_content)
+        self.assertTrue(binary.startswith(b'\x00\x00\x01\x00'))
+        self.assertEqual(binary, (ASSETS / 'fastlap-tab-v5.ico').read_bytes())
         self.assertIn('public', response['Cache-Control'])
         self.assertEqual(self.client.head('/favicon.ico').status_code, 200)
         self.assertEqual(self.client.post('/favicon.ico').status_code, 405)
@@ -24,7 +30,7 @@ class BrowserIconTests(TestCase):
         for path in ('/', '/accounts/login/', '/admin/login/'):
             response = self.client.get(path)
             self.assertContains(response, 'rel="icon"', count=1)
-            self.assertContains(response, 'href="/static/league/fastlap-tab-v4.ico"')
+            self.assertContains(response, 'href="/static/league/fastlap-tab-v5.ico"')
             self.assertNotContains(response, 'type="image/svg+xml"')
 
     @patch('league.context_processors.timezone.now', return_value=datetime(2026, 11, 23, tzinfo=timezone.utc))
@@ -34,7 +40,7 @@ class BrowserIconTests(TestCase):
                 response = self.client.get(path)
                 self.assertContains(response, 'class="fl-wordmark"', count=3)
                 self.assertContains(response, '/static/league/fastlap-wordmark.svg', count=3)
-                self.assertContains(response, '/static/league/fastlap-wordmark.svg?v=5-wordmark', count=3)
+                self.assertContains(response, '/static/league/fastlap-wordmark.svg?v=6-trajectory', count=3)
                 self.assertContains(response, 'alt="Fastlap"', count=3)
                 self.assertContains(response, 'class="fl-compactmark"', count=1)
                 self.assertNotContains(response, 'class="fl-brandmark"')
@@ -59,32 +65,32 @@ class BrowserIconTests(TestCase):
                     self.assertNotContains(response, 'fastlap-wordmark-winter.svg')
 
     def test_wordmark_is_original_local_paths_not_font_text_or_remote_images(self):
-        folder = Path(__file__).parent / 'static/league'
-        svg = ElementTree.parse(folder / 'fastlap-wordmark.svg').getroot()
+        svg = ElementTree.parse(ASSETS / 'fastlap-wordmark.svg').getroot()
         ns = {'svg': 'http://www.w3.org/2000/svg'}
         self.assertEqual([node.attrib['data-letter'] for node in svg.findall('.//svg:path[@data-letter]', ns)], list('fastlap'))
         self.assertEqual(svg.findall('.//svg:text', ns), [])
         self.assertEqual(svg.findall('.//svg:image', ns), [])
         self.assertEqual(svg.findall('.//svg:script', ns), [])
-        self.assertLess((folder / 'fastlap-wordmark.svg').stat().st_size, 5000)
-        self.assertEqual(ElementTree.parse(folder / 'fastlap-monogram.svg').getroot().tag, '{http://www.w3.org/2000/svg}svg')
+        self.assertLess((ASSETS / 'fastlap-wordmark.svg').stat().st_size, 5000)
 
-    def test_plain_wordmark_has_one_red_for_lap_and_f_terminal_without_oval(self):
-        svg = ElementTree.parse(Path(__file__).parent / 'static/league/fastlap-wordmark.svg').getroot()
+    def test_header_marks_and_favicon_share_the_trajectory(self):
         ns = {'svg': 'http://www.w3.org/2000/svg'}
-        accent = svg.find("svg:g[@data-brand-accent='red']", ns)
-        self.assertIsNotNone(accent)
-        self.assertEqual(accent.attrib['fill'], '#f15b50')
-        paths = accent.findall('.//svg:path', ns)
-        self.assertEqual([path.attrib['data-letter'] for path in paths if 'data-letter' in path.attrib], list('lap'))
-        self.assertCountEqual([path.attrib['data-part'] for path in paths if 'data-part' in path.attrib],
-                              ['f-terminal'])
-        self.assertEqual(len(svg.findall('.//svg:path', ns)), 8)
-        self.assertEqual(svg.findall('.//svg:ellipse', ns), [])
-        self.assertEqual(svg.findall('.//svg:circle', ns), [])
-        # No descendant can darken the f terminal or override the shared red.
-        for element in accent.iter():
-            if element is not accent:
-                self.assertNotIn('fill', element.attrib)
-            for attribute in ('opacity', 'fill-opacity', 'style', 'filter'):
-                self.assertNotIn(attribute, element.attrib)
+        icons = ('fastlap-wordmark.svg', 'fastlap-wordmark-winter.svg',
+                 'fastlap-monogram.svg', 'fastlap-monogram-winter.svg', 'favicon.svg')
+        trajectories = []
+        for icon in icons:
+            svg = ElementTree.parse(ASSETS / icon).getroot()
+            mark = svg.find(".//svg:g[@data-brand-mark='trajectory']", ns)
+            self.assertIsNotNone(mark, icon)
+            paths = mark.findall('svg:path', ns)
+            self.assertEqual([path.attrib['data-line'] for path in paths], ['track', 'apex'])
+            self.assertEqual(paths[1].attrib['stroke'], '#f15b50')
+            trajectories.append([path.attrib['d'] for path in paths])
+        self.assertTrue(all(paths == trajectories[0] for paths in trajectories))
+
+    def test_tab_icon_includes_both_lines_at_16_pixels(self):
+        with Image.open(ASSETS / 'fastlap-tab-v5.ico') as icon:
+            self.assertSetEqual(icon.ico.sizes(), {(16, 16), (32, 32), (48, 48)})
+            pixels = list(icon.ico.getimage((16, 16)).convert('RGBA').getdata())
+        self.assertTrue(any(r > 160 and g < 125 and b < 125 and a > 200 for r, g, b, a in pixels))
+        self.assertTrue(any(min(r, g, b) > 185 and a > 200 for r, g, b, a in pixels))
